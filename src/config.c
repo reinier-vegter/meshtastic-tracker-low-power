@@ -95,6 +95,7 @@ esp_err_t config_load(tracker_config_t *cfg)
 
     cfg->ota_window_s = (uint16_t)(TRACKER_OTA_WINDOW_S);
     cfg->ota_progress_timeout_s = (uint16_t)(TRACKER_OTA_PROGRESS_TIMEOUT_S);
+    cfg->ota_passkey = (uint32_t)(TRACKER_OTA_PASSKEY);
 
     cfg->gnss_timeout_s = (uint16_t)(TRACKER_GNSS_TIMEOUT_S);
     cfg->gnss_cold_timeout_s = (uint16_t)(TRACKER_GNSS_COLD_TIMEOUT_S);
@@ -232,6 +233,11 @@ bool config_is_valid(const tracker_config_t *cfg)
     }
 
     return true;
+}
+
+bool config_ota_passkey_valid(uint32_t passkey)
+{
+    return passkey >= 100000u && passkey <= 999999u;
 }
 
 static int hex_nibble(char c)

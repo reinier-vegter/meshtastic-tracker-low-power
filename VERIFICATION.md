@@ -1,19 +1,20 @@
 # Verification record
 
-Date: 2026-12-27 (updated after code review and the move of tracker config from Kconfig/NVS to
-compiled repo files). Scope: firmware implementation of all OpenChamber implementation todos
-(T1–T13) against `REQUIREMENTS.md` and `DESIGN.md`, including the post-review corrections below. No hardware was connected in this environment (no serial device under
-`/dev/ttyUSB*` or `/dev/ttyACM*`), so hardware, on-air, OTA-app and power measurements remain
-unverified here and are listed below.
+Date: 2026-12-27 (updated after code review, the move of tracker config from Kconfig/NVS to
+compiled repo files, and BLE OTA pairing authentication). Scope: firmware implementation of all
+OpenChamber implementation todos (T1–T13) against `REQUIREMENTS.md` and `DESIGN.md`, including the
+post-review corrections and OTA auth changes below. No hardware was connected in this environment
+(no serial device under `/dev/ttyUSB*` or `/dev/ttyACM*`), so hardware, on-air, OTA-app and power
+measurements remain unverified here and are listed below.
 
 ## Automated checks run
 
 | Check | Command | Result |
 |---|---|---|
 | Host unit tests | `bash test/host/test.sh` | PASS — 8 suites: battery_math, fem_power, schedule, config, mesh_format, gnss_parse, mesh_frame, mesh_payload |
-| Firmware build | `$HOME/.venvs/pioarduino/bin/pio run -e heltec_v4` | PASS — ESP-IDF 5.5.5, pioarduino 55.03.312; firmware.bin 669,760 bytes; total image 669,629 bytes; Flash 10.2 % (669,197 / 6,553,600); RAM 7.2 % (23,456 / 327,680 static); DIRAM 116,239 (34.01 %); IRAM 16,384 (100 %); RTC FAST 132 B, RTC SLOW 68 B |
-| Compiled config | `config/tracker_local.h` (gitignored local config, copied from `config/tracker_local.example.h`; host check reports `config_is_valid() == true`) | `config_load()` populates from compiled macros; no `CONFIG_TRACKER_*` in sdkconfig; `OTA_WITHOUT_SECURITY=y`, `NIMBLE=y`, `FREERTOS_HZ=1000`, rollback enabled |
-| Static checks | grep | No `nvs_flash_erase()` in `src/`; no tracker config in NVS (`src/config.c` has no NVS calls); config/TX logs contain no PSK; RadioLib is vendored with the two BUSY-timeout patches (`components/RadioLib/PATCHES.md`) |
+| Firmware build | `$HOME/.venvs/pioarduino/bin/pio run -e heltec_v4` (clean sdkconfig regenerated from `sdkconfig.defaults`) | PASS — ESP-IDF 5.5.5, pioarduino 55.03.312; firmware.bin 673,280 bytes; total image 673,149 bytes; Flash 10.3 % (672,717 / 6,553,600); RAM 7.2 % (23,472 / 327,680 static); DIRAM 116,255 (34.02 %); IRAM 16,384 (100 %); RTC FAST 132 B, RTC SLOW 68 B; compiled local `components/ble_ota/src/nimble_ota.c` (no managed ble_ota) |
+| Compiled config | `config/tracker_local.h` (gitignored local config, copied from `config/tracker_local.example.h`; host check reports `config_is_valid() == true` and a valid OTA passkey) | `config_load()` populates from compiled macros; no `CONFIG_TRACKER_*` in sdkconfig; `OTA_WITHOUT_SECURITY=y`, `NIMBLE=y`, `CONFIG_BT_NIMBLE_STATIC_PASSKEY=y`, `CONFIG_BT_NIMBLE_NVS_PERSIST` off, `CONFIG_BT_NIMBLE_SM_SC=y`, `FREERTOS_HZ=1000`, rollback enabled |
+| Static checks | grep | No `nvs_flash_erase()` in `src/`; no tracker config in NVS (`src/config.c` has no NVS calls); config/TX logs contain no PSK or OTA passkey; RadioLib and ble_ota are vendored with local patches (`components/RadioLib/PATCHES.md`, `components/ble_ota/PATCHES.md`); `src/idf_component.yml` has no `espressif/ble_ota` dependency |
 
 Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app transfer, bench measurements.
 
@@ -35,7 +36,9 @@ Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app tr
   TX power, hop, region, intervals, heartbeat, battery GPIO/ADC channel/control pin/attenuation/
   multiplier/OCV table, charging/low-battery thresholds, confirm count/delay, OTA/GNSS timeouts,
   enums; battery-disabled config bypasses battery validation; PSK parse accepts hex (2/32/64
-  digits) and padded base64 (1/16/32 bytes) and rejects bad lengths/characters/padding/NULL.
+  digits) and padded base64 (1/16/32 bytes) and rejects bad lengths/characters/padding/NULL;
+  `config_ota_passkey_valid()` boundaries 0/99999/100000/999999/1000000/UINT32_MAX, and
+  `config_is_valid()` does not reject an absent/invalid OTA passkey (OTA-only validation).
   Values come from `config/tracker_local.h`, so tests do not assert user-edited values.
 - `test_mesh_format.c`: golden 16-byte header (flags 0x63 for hop 3, 0xE7 for hop 7, relay_node
   = from & 0xFF, next_hop 0), nonce bytes, channel hash for `LongFast` with alias 1 and 16-byte key,
@@ -63,14 +66,14 @@ Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app tr
 | FR-5 battery/charging latch | `src/battery.c` configurable GPIO/channel/control pin/attenuation/multiplier, 15-sample avg, curve-fit calibration; defaults Meshtastic Heltec V4 Li-ion (GPIO1/ADC1_CH0, GPIO37 enable, ×5.1205, OCV 4190..3100); 12 V override in template comments; `TRACKER_BATTERY_ENABLE 0` disables; `battery_math.c` configurable OCV interpolation + latch | Host battery/config tests PASS | Real ADC readings on both configs, divider calibration, latch thresholds |
 | FR-6 wake interval/movement | `src/schedule.c` + `main.c`; 300 s charging/moved, else 900 s; reference updated only after Position TX success | Host tests PASS; build PASS | Cadence with real GNSS and charging |
 | FR-7 permanent low-battery sleep | `src/schedule.c` + `main.c`; configurable cutoff (default 3100 mV Li-ion; 12 V override 11890 mV), 4 low samples (initial + 3×60 s), any recovery cancels; disabled when battery sensing is off; permanent sleep with no timer, GNSS VGNSS high, FEM off, radio sleep, BLE off; OTA window not started for low-battery paths and `ota_shutdown_bounded()` before permanent sleep | Host state-machine tests PASS | Bench voltage sweep, confirmation timing, permanent sleep current, reset recovery |
-| FR-8 cold-boot BLE OTA window | `src/ota.c/.h` + `main.c`; gate only `ESP_RST_POWERON`/`ESP_RST_EXT`; 300 s window concurrent with normal cold-boot cycle (started only on `normal_cycle`); 60 s progress abort; writer exit bound 5 s; NimBLE stop/deinit in helper task bound 10 s; failure → bounded reset (never sleep with BLE/writer active); TWDT 120 s panic feeds loops | Build PASS | Reset matrix on hardware, official ESP BLE OTA app upload, interrupted transfer/stall/blocked-write behavior, timer wake BLE off |
+| FR-8 cold-boot BLE OTA window | `src/ota.c/.h` + `main.c`; gate only `ESP_RST_POWERON`/`ESP_RST_EXT`; 300 s window concurrent with normal cold-boot cycle (started only on `normal_cycle`); OTA passkey checked before BLE init; `esp_ble_ota_set_passkey()` before host init; vendored ble_ota requires authenticated pairing (`_AUTHEN`, static passkey, no bond); 60 s progress abort; writer exit bound 5 s; NimBLE stop/deinit in helper task bound 10 s; failure → bounded reset; TWDT 120 s panic feeds loops | Host passkey boundary tests PASS; build PASS (`STATIC_PASSKEY=y`) | Reset matrix on hardware, official ESP BLE OTA app PIN flow/upload, unauthenticated rejection, wrong/cancel PIN, reconnect prompts, interrupted transfer/stall/blocked-write, timer wake BLE off |
 | FR-9 OTA safety | Two OTA partitions + rollback in `sdkconfig.defaults`; `ota_confirm_if_pending()` after cycle; new image carries compiled config; no NVS erase in code | Build PASS; code inspection | Actual rollback/unconfirmed image, NVS untouched across OTA |
-| FR-10 config files | `config/tracker_local.h` (gitignored, compiled in; template `config/tracker_local.example.h`) holds all settings including PSK; `src/config.c` loads/validates at boot, no NVS tracker config; PSK never logged/committed; `lora_region` label and `nodeinfo_heartbeat_s` present | Host config tests PASS; build PASS | Rebuild/reflash/OTA reconfigure on target, real PSK load, no-TX invalid config path |
+| FR-10 config files | `config/tracker_local.h` (gitignored, compiled in; template `config/tracker_local.example.h`) holds all settings including PSK and `TRACKER_OTA_PASSKEY`; `src/config.c` loads/validates at boot, separate OTA passkey validator, no NVS tracker config; PSK/PIN never logged/committed; `lora_region` label and `nodeinfo_heartbeat_s` present | Host config tests PASS; build PASS | Rebuild/reflash/OTA reconfigure on target, real PSK/PIN load, invalid-PIN no-BLE path, valid-PIN invalid-config recovery path |
 | NFR-1 energy | Deep sleep, GNSS standby, radio sleep/FEM off, RTC retention; no wakeup sources except timer/cold boot | Not measurable here | ≥24 h current measurement, sleep current ≤50 µA goal |
 | NFR-2 timing | GNSS timeouts 60/90 s, interval logic, OTA window/timeout bounds | Host logic tests; build | Measured fix/TX timings |
 | NFR-3 reliability | RadioLib BUSY loops bounded (1 s) in vendored component; OTA writer/NimBLE teardown bounded with reset fallback; TWDT 120 s, panic reset, main + OTA writer subscribed and fed at progress points; GNSS loop feeds TWDT; RTC validation; permanent sleep; rollback | Build PASS; code inspection; host fault-logic unit tests absent | Fault injection: stuck BUSY, stalled NimBLE, blocked OTA write, watchdog reset matrix |
-| NFR-4 compatibility | Meshtastic 2.7.26 header/crypto/protobufs; Espressif BLE OTA profile; standalone ESP-IDF; FEM gain conversion matches 2.7.26 | Host wire/frame/payload/FEM tests PASS; build PASS | On-air reception, official BLE OTA app compatibility, measured conducted output |
-| NFR-5 security/privacy | PSK only in gitignored `config/tracker_local.h` (compiled into app image); BLE only cold-boot window; no public MQTT | Code inspection/static grep | Physical test of reset-button-only window |
+| NFR-4 compatibility | Meshtastic 2.7.26 header/crypto/protobufs; Espressif BLE OTA profile (vendored 0.1.18 with auth patch); standalone ESP-IDF; FEM gain conversion matches 2.7.26 | Host wire/frame/payload/FEM tests PASS; build PASS | On-air reception, official BLE OTA app PIN pairing/upload, measured conducted output |
+| NFR-5 security/privacy | PSK and OTA PIN only in gitignored `config/tracker_local.h` (compiled into app image); BLE only cold-boot window; OTA authenticated pairing with static passkey, no bonds in NVS, `_AUTHEN` GATT permissions; no public MQTT | Code inspection/static grep; host passkey boundary tests | Physical test of reset-button-only window, Android PIN prompt/wrong PIN/unauthenticated access, no PIN in logs |
 | NFR-6 maintainability | Modules (pure host-testable parser/math/framing/payload/FEM tables), single config struct, version.txt 0.1.0, 8 host suites | Host tests + build PASS | — |
 
 ## Code review corrections (2026-12-27)
@@ -107,6 +110,30 @@ Findings from the independent review and their resolutions:
    `test_mesh_frame.c` (known-ciphertext 40-byte frame via OpenSSL EVP, 3 CTR blocks),
    `test_gnss_parse.c`, `test_fem_power.c`.
 
+## BLE OTA authentication change (2026-12-27)
+
+Plan assessment B1/B2 integrated before implementation:
+
+- `ble_ota` 0.1.18 vendored to `components/ble_ota/` (removed from `src/idf_component.yml`);
+  `PATCHES.md` records upstream commit and local changes. Clean build selected local component.
+- `TRACKER_OTA_PASSKEY` added to example/local config, `tracker_config_t`, `config_load()`;
+  `config_ota_passkey_valid()` is separate from `config_is_valid()` so an invalid PIN disables only
+  BLE OTA and does not disable ordinary tracking. `ota_window_start()` validates before BLE init
+  and passes the PIN via `esp_ble_ota_set_passkey()` before `esp_ble_ota_host_init()`.
+- Vendored NimBLE setup uses `BLE_SM_IO_CAP_DISP_ONLY`, `sm_mitm=1`, `sm_sc=1`, `sm_bonding=0`,
+  no key distribution, `ble_sm_configure_static_passkey()` after `esp_nimble_init()` and before
+  `nimble_port_freertos_init()`, and `ble_gap_security_initiate()` on connect with
+  `BLE_HS_EALREADY` treated as benign. A post-init static-passkey failure calls
+  `nimble_port_deinit()` before returning so NimBLE is not left partially initialized.
+  `_AUTHEN` + `NOTIFY_INDICATE_AUTHEN` flags added while keeping base READ/WRITE/INDICATE flags.
+  `CONFIG_BT_NIMBLE_STATIC_PASSKEY=y` in `sdkconfig.defaults`; `CONFIG_OTA_WITHOUT_SECURITY=y`
+  kept (profile selection).
+- Checks run: `bash test/host/test.sh` PASS (8 suites, including passkey boundaries);
+  `$HOME/.venvs/pioarduino/bin/pio run -e heltec_v4` PASS (sdkconfig regenerated; local
+  `components/ble_ota` compiled; `CONFIG_BT_NIMBLE_STATIC_PASSKEY=y`, `NVS_PERSIST` off).
+- Not run: hardware pairing/OTA, wrong/cancel PIN, unauthenticated characteristic/CCCD access,
+  reconnect prompts, Android stale-bond behavior, log scan on target, iOS.
+
 ## Unverified hardware and on-air checks (must be done on hardware)
 
 1. **Bench power/GNSS**: deep-sleep current, GNSS standby vs power-down current, hot-start fix time
@@ -124,17 +151,24 @@ Findings from the independent review and their resolutions:
    private channel; frames match 2.7.26 including `relay_node = node & 0xFF`, unique packet IDs across
    resets, and AES-CTR decrypts; Home Assistant shows the tracker and battery sensors; measured
    conducted/radiated output matches configured `tx_power_dbm` on both FEM revisions.
-5. **OTA**: official Espressif ESP BLE OTA Android/iOS app uploads a `.bin` in the cold-boot window;
-   disconnect mid-transfer aborts within 60 s, keeps the previous image bootable, stops BLE and reaches
-   deep sleep at window expiry; stalled NimBLE stop/writer returns via bounded reset; failed image
-   rolls back; the new image runs with its own compiled-in config and NVS is untouched;
-   no-valid-config path never transmits.
+5. **OTA**: official Espressif ESP BLE OTA Android app prompts for the 6-digit PIN via Android's
+   system pairing dialog and uploads a `.bin` in the cold-boot window; connection reports
+   encrypted/authenticated, not bonded; wrong/cancelled PIN never starts OTA or writes flash;
+   unauthenticated writes to 0x8020/0x8022/0x8023, read of 0x8021, and CCCDs on all four
+   characteristics are rejected; reconnect prompts again; no PIN in logs; stale Android bond
+   behavior/Forget device documented; disconnect mid-transfer aborts within 60 s, keeps the previous
+   image bootable, stops BLE and reaches deep sleep at window expiry; stalled NimBLE stop/writer
+   returns via bounded reset; failed image rolls back; the new image runs with its own compiled-in
+   config and NVS is untouched; invalid PIN disables only BLE OTA (normal tracking continues) and
+   invalid ordinary config with valid PIN still offers authenticated OTA. iOS not tested.
 6. **Soak**: several days on battery, verifying 900 s default / 300 s charging-or-moved
    cadence, no unexpected wakeups, and charger idle draw (out of firmware scope).
 
 ## Required user inputs before on-air validation
 
 - Private channel name and PSK: fill in `config/tracker_local.h` (PSK accepts hex or Meshtastic base64).
+- BLE OTA PIN: `TRACKER_OTA_PASSKEY` in `config/tracker_local.h` must be 6 digits (100000–999999);
+  local config now has a generated PIN (not logged in firmware; change if desired before flashing).
 - Receiving node LoRa parameters: match the receiver (example defaults: EU_868 custom preset 62.5 kHz,
   SF 7, CR 5, Frequency Override 869.618 MHz, TX power 27 dBm, hop limit 3, slot 4 overridden) plus
   Meshtastic sync word 0x2B / preamble 16.
@@ -153,8 +187,10 @@ Findings from the independent review and their resolutions:
 - `config/tracker_local.h` (gitignored) must be filled with the channel name/PSK, node identity and
   radio settings before flashing for real use. Config changes are active only after rebuild and
   flash/OTA; the PSK is compiled into the app image.
-- OTA is unauthenticated (accepted limitation); physically accessing reset opens the 300 s window.
-  `espressif/ble_ota` default GAP name `nimble-ble-ota` is used; app compatibility/protocol behavior
-  was not tested here.
+- BLE OTA requires a reusable 6-digit static PIN; it is not firmware-signature verification, has no
+  pairing-attempt throttling, and does not prevent flash extraction. The tracker stores no bond;
+  Android may retain a stale pairing record ("Forget device" if needed). Physically accessing reset
+  opens the 300 s window. `espressif/ble_ota` default GAP name `nimble-ble-ota` is used; stock app
+  compatibility depends on Android's system pairing + GATT retry and was not tested on a phone here.
 - Meshtastic 2.8+ Strict signing would reject unsigned packets (out of scope; the receiver runs 2.7.26).
 - Always-on 12 V charger idle draw is outside firmware scope and can dominate monthly energy use.

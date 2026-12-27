@@ -10,7 +10,7 @@ Standalone ESP-IDF application built with PlatformIO, reusing existing libraries
 Decisions (user-approved):
 - **Protobuf**: vendor nanopb 0.4.9.x + the Meshtastic 2.7.26 generated nanopb files. GPL-3.0 obligations apply if the firmware is ever distributed; private use carries none.
 - **Configuration (updated 2026-12-27 at user request)**: all settings are compiled into the firmware from `config/tracker_local.h` (gitignored, copied from repo template `config/tracker_local.example.h`): tunables (sleep intervals, charge/low-battery thresholds, OTA window, GNSS, LoRa/channel settings, node identity) plus channel name and PSK. There is no menuconfig step and no tracker config in NVS. Reconfigure by editing the file, rebuilding and flashing/OTA. The NVS partition stays reserved for ESP-IDF/BLE internals and is never erased by the firmware.
-- **OTA**: Espressif `espressif/ble_ota` NimBLE profile for the official ESP BLE OTA Android/iOS app; no Meshtastic phone API, no custom phone app.
+- **OTA**: Espressif `espressif/ble_ota` 0.1.18 NimBLE profile (vendored in `components/ble_ota` with authenticated-pairing patches) for the official ESP BLE OTA Android/iOS app; BLE pairing requires a compiled-in 6-digit static passkey; no Meshtastic phone API, no custom phone app.
 - **BLE gate**: 300 s window only when `esp_reset_reason()` is `ESP_RST_POWERON` or `ESP_RST_EXT`.
 - **Charging latch**: enter > 13.2 V, exit < 13.0 V, retained in RTC memory.
 - **Low battery**: permanent deep sleep at 0 % per `REQUIREMENTS.md` FR-7.
@@ -37,15 +37,16 @@ Decisions (user-approved):
 | Packet framing | no reusable library | `mesh_format.c` (~90 lines pure C): 16-byte header, packet-ID seed/increment, channel hash, PSK expansion, nonce; host-testable |
 | Battery / charger | ESP-IDF `esp_adc` oneshot + curve-fitting calibration; Meshtastic Heltec V4 lithium defaults, 12 V divider override | `battery.c` + `battery_math.c`: configurable pin/channel/control GPIO, 15-sample average × multiplier, configurable OCV table, charging latch, disable toggle |
 | Wake/sleep | ESP-IDF deep sleep, `RTC_DATA_ATTR`, timer wakeup, `gpio_hold_en`/`gpio_deep_sleep_hold_en` | `schedule.c` (~90 lines pure C): interval, movement distance, low-battery state machine; `main.c` orchestration |
-| BLE OTA | **`espressif/ble_ota` ~0.1.18** (Apache-2.0) + `esp_ota` + bootloader rollback | `ota.c` (~150 lines): cold-boot gate, bounded writer task adapted from Espressif example, timeouts, teardown, confirm |
+| BLE OTA | **Vendored `espressif/ble_ota` 0.1.18** (`components/ble_ota`, Apache-2.0, local pairing patch) + `esp_ota` + bootloader rollback | `ota.c` (~150 lines): cold-boot gate, passkey validation, bounded writer task adapted from Espressif example, timeouts, teardown, confirm |
 | Config | Single gitignored header compiled in (`config/tracker_local.h`, template `config/tracker_local.example.h`); NVS stays for IDF/BLE internals | `config.c` (~150 lines): fill struct from compiled macros, validate ranges, parse PSK hex, no secrets in logs |
 
-Managed dependency (`src/idf_component.yml`): `espressif/ble_ota` (`~0.1.18`, resolved 0.1.18; pulls `esp_encrypted_img` 2.7.2, `esp_secure_cert_mgr` 2.9.4, `cmake_utilities` 0.5.3 automatically). NimBLE config: `CONFIG_BT_ENABLED=y`, `CONFIG_BT_NIMBLE_ENABLED=y`, `CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=8192`, `CONFIG_OTA_WITHOUT_SECURITY=y`. `CONFIG_FREERTOS_HZ=1000` is required by RadioLib's ESP-IDF HAL. The ble_ota component in NimBLE mode references a non-static global `SemaphoreHandle_t notify_sem` that `ota.c` must define and create.
+`src/idf_component.yml` declares only the IDF version. `espressif/ble_ota` 0.1.18 is vendored as `components/ble_ota/` (upstream commit `e1a8f5c3e07d17218fbefeec996520536e2d282d`, Apache-2.0; local patch in `components/ble_ota/PATCHES.md`) because its GATT table and SMP setup had to require authenticated pairing. Its manifest still pulls `esp_encrypted_img` 2.7.2, `esp_secure_cert_mgr` 2.9.4 and `cmake_utilities` 0.5.3 transitively. NimBLE config: `CONFIG_BT_ENABLED=y`, `CONFIG_BT_NIMBLE_ENABLED=y`, `CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=8192`, `CONFIG_BT_NIMBLE_STATIC_PASSKEY=y`, `CONFIG_OTA_WITHOUT_SECURITY=y` (profile selection, not link security). `CONFIG_FREERTOS_HZ=1000` is required by RadioLib's ESP-IDF HAL. The ble_ota component in NimBLE mode references a non-static global `SemaphoreHandle_t notify_sem` that `ota.c` must define and create.
 
 Vendored components (resolved):
 - `components/nanopb/` — nanopb 0.4.9.3 sources `pb.h`, `pb_common.c/.h`, `pb_encode.c/.h`, `pb_decode.c/.h` (zlib).
 - `components/meshtastic_proto/` — generated `.pb.h/.pb.cpp` from `meshtastic/firmware` tag `v2.7.26.54e0d8d`, `src/mesh/generated/meshtastic/`: mesh, channel, config, device_ui, module_config, atak, portnums, telemetry, xmodem (GPL-3.0; license retained). `mesh.pb.h` pulls the transitive set and `module_config.pb.h` pulls `atak.pb.h`.
 - `components/minmea/` — minmea.c/h at kosma/minmea commit `c43c9e7c5ed788122a9d8a5445679e1594f8a030` (WTFPL), with `minmea_timegm.c` and a one-line call patch because ESP-IDF newlib lacks `timegm()`.
+- `components/ble_ota/` — `espressif/ble_ota` 0.1.18 (Apache-2.0, `license.txt`), with local patches for static-passkey authenticated pairing, no bonding, and `_AUTHEN` GATT permissions (`PATCHES.md`).
 - `components/RadioLib/` — RadioLib 8.0.0 (MIT, upstream commit `72be77dafe64ed10d8ade01b59744f684accf21c`, `src/` + `CMakeLists.txt` + `license.txt`), locally patched to bound the two unbounded SX126x BUSY-pin waits to 1000 ms (`RADIOLIB_ERR_SPI_CMD_TIMEOUT`); see `RadioLib/PATCHES.md`.
 
 ## 4. Project layout
@@ -55,10 +56,10 @@ CMakeLists.txt              # ESP-IDF project (include IDF project.cmake)
 platformio.ini              # env:heltec_v4 (pioarduino platform URL, espidf, board, monitor)
 version.txt                 # semver, e.g. 0.1.0
 partitions.csv              # nvs 0x9000/0x5000, otadata 0xe000/0x2000, ota_0 0x10000/0x640000, ota_1 0x650000/0x640000
-sdkconfig.defaults          # FREERTOS_HZ=1000, 16MB flash, custom partitions, NimBLE, OTA w/o security, rollback
+sdkconfig.defaults          # FREERTOS_HZ=1000, 16MB flash, custom partitions, NimBLE static passkey, OTA w/o security, rollback
 boards/heltec_v4.json       # ESP32-S3, 16 MB flash, derived from esp32-s3-devkitc-1
 src/CMakeLists.txt
-src/idf_component.yml       # ble_ota managed dependency
+src/idf_component.yml       # IDF version only (ble_ota vendored in components/ble_ota)
 config/tracker_local.example.h  # repo template (placeholders)
 config/tracker_local.h          # gitignored local config: tunables + channel/PSK + identity
 src/main.c
@@ -76,7 +77,7 @@ src/mesh_payload.c/.h       # pure nanopb payload encoders
 src/mesh_frame.c/.h         # pure frame builder + CTR callback
 src/mesh_tx.c/.h
 src/ota.c/.h
-components/nanopb/  components/meshtastic_proto/  components/minmea/  components/RadioLib/
+components/nanopb/  components/meshtastic_proto/  components/minmea/  components/ble_ota/  components/RadioLib/
 test/host/test.sh  test/host/test_*.c  test/host/stubs/  (8 suites)
 .vscode/tasks.json
 .gitignore                  # .pio, managed_components, sdkconfig.*, config/tracker_local.h
@@ -89,8 +90,9 @@ Magic + version (current 2), `charging_latched`, last transmitted position (`val
 Validation on any boot: bad magic/version → defaults (`charging=false`, no position, count=0, uptime=0, `gnss_powered_off=false`). On non-deep-sleep resets always reseed `packet_id = nonzero(esp_random())` and reset low-battery count; on deep-sleep wake keep `packet_id` counter.
 
 ### config.c/.h — configuration
-- Struct holds all FR-10 tunables: compiled from `config/tracker_local.h` defaults + FR-7 (confirm_count 3, confirm_delay_s 60), battery config (`battery_enabled`, GPIO, ADC channel, control GPIO/active level, attenuation, multiplier, OCV point count/table), OTA window 300 s / progress timeout 60 s, GNSS timeouts 60/90 s, GNSS strategy (standby / power-down), LoRa params (freq, bandwidth, SF, CR, sync word, preamble, TX power), hop limit (default 3), `lora_region` label (default `EU_868`, non-empty, explicit RF params drive the radio), intervals, `nodeinfo_heartbeat_s` (default 86400), movement threshold, charging/low-battery thresholds, node number, names, channel name + PSK.
-- `config_load()` fills the struct from the compiled macros in `config/tracker_local.h` (no NVS read/write, no schema version). Missing/invalid channel/PSK/node identity → invalid config: no TX; cold-boot BLE window still allowed; timer wake still sleeps.
+- Struct holds all FR-10 tunables: compiled from `config/tracker_local.h` defaults + FR-7 (confirm_count 3, confirm_delay_s 60), battery config (`battery_enabled`, GPIO, ADC channel, control GPIO/active level, attenuation, multiplier, OCV point count/table), OTA window 300 s / progress timeout 60 s / 6-digit passkey, GNSS timeouts 60/90 s, GNSS strategy (standby / power-down), LoRa params (freq, bandwidth, SF, CR, sync word, preamble, TX power), hop limit (default 3), `lora_region` label (default `EU_868`, non-empty, explicit RF params drive the radio), intervals, `nodeinfo_heartbeat_s` (default 86400), movement threshold, charging/low-battery thresholds, node number, names, channel name + PSK.
+- `config_load()` fills the struct from the compiled macros in `config/tracker_local.h` (no NVS read/write, no schema version). Missing/invalid channel/PSK/node identity → invalid config: no TX; cold-boot BLE window still allowed if `config_ota_passkey_valid()` accepts the PIN; timer wake still sleeps.
+- The OTA passkey is validated by `config_ota_passkey_valid()` (100000–999999), separately from `config_is_valid()`: an invalid PIN disables only BLE OTA and never disables ordinary tracking. Never log the PIN.
 - PSK parsing accepts hex (2/32/64 digits) or Meshtastic base64 (padded; 1/16/32 bytes); never log PSK. Invalid PSK → invalid config. `config/tracker_local.h` is gitignored and never committed; `config/tracker_local.example.h` is the tracked placeholder template.
 
 ### battery.c / battery_math.c
@@ -134,7 +136,8 @@ Validation on any boot: bad magic/version → defaults (`charging=false`, no pos
 
 ### ota.c/.h
 - Enabled only when `esp_reset_reason()` ∈ {`ESP_RST_POWERON`, `ESP_RST_EXT`}; all other resets never touch BLE.
-- Cold-boot window 300 s: init BT controller (release classic BT, controller init + BLE enable per Espressif example), `esp_ble_ota_recv_fw_data_callback()` + `esp_ble_ota_host_init()`; callback copies bytes into ring buffer (non-blocking/bounded); writer task uses finite ring-buffer receive waits and `esp_ota_begin`/`esp_ota_write`/`esp_ota_end`/`esp_ota_set_boot_partition`/`esp_restart()` (adapted from `examples/bluetooth/ble_ota/main/app_main.c`, Apache-2.0 attribution).
+- Cold-boot window 300 s: before allocating BLE resources, `ota_window_start()` checks `config_ota_passkey_valid(cfg->ota_passkey)` (invalid → log a non-secret error and return without initializing BLE); calls `esp_ble_ota_set_passkey()` before host init; then init BT controller (release classic BT, controller init + BLE enable per Espressif example), `esp_ble_ota_recv_fw_data_callback()` + `esp_ble_ota_host_init()`; callback copies bytes into ring buffer (non-blocking/bounded); writer task uses finite ring-buffer receive waits and `esp_ota_begin`/`esp_ota_write`/`esp_ota_end`/`esp_ota_set_boot_partition`/`esp_restart()` (adapted from `examples/bluetooth/ble_ota/main/app_main.c`, Apache-2.0 attribution).
+- Pairing: vendored `ble_ota` sets SMP `DISP_ONLY`, MITM, SC, no bonding/key distribution, configures the static passkey after `esp_nimble_init()` and before `nimble_port_freertos_init()`, calls `ble_gap_security_initiate()` on connect (`BLE_HS_EALREADY` benign), and requires `_AUTHEN` on all four OTA characteristics/CCCDs. No bond/NVS writes; every connection pairs again; wrong/cancelled pairing cannot reach OTA start or flash writes.
 - Bounded: 60 s no-progress timeout (configurable) → `esp_ota_abort()`, clear writer/ring state. Shutdown (`ota_shutdown_bounded()`, called at window expiry and by main before any sleep): writer gets 5 s to exit and abort; NimBLE stop + deinit run in a 6 KiB helper task with a 10 s bound; on timeout/failure `ota_fatal_restart()` resets the chip (unconfirmed image rolls back; reset reason is not POWERON/EXT) instead of sleeping with BLE/a write active or deiniting a live host task. `main` starts the window only after the low-battery decision and only for a normal cold-boot cycle.
 - Boot self-check: if `esp_ota_get_state_partition()` is `ESP_OTA_IMG_PENDING_VERIFY`, after the first complete normal cycle call `esp_ota_mark_app_valid_cancel_rollback()`; otherwise it stays pending and the bootloader rolls back.
 - NVS untouched; no `nvs_flash_erase()`.
@@ -143,7 +146,7 @@ Validation on any boot: bad magic/version → defaults (`charging=false`, no pos
 ### main.c — orchestration
 1. Init NVS (for ESP-IDF/BLE internals only; no erase), load compiled config from `config/tracker_local.h`, init state, TWDT (120 s, `trigger_panic = true`, both idle cores masked, `app_main` subscribed).
 2. Determine reset cause / boot type; seed packet ID + reset low-batt count on non-deep-sleep resets.
-3. Battery sample + charging latch → low-battery state machine. Only when `cold_boot && normal_cycle` (after the decision) start the BLE OTA window (invalid config still opens it on cold boot; low-battery CONFIRM/PERMANENT never opens it).
+3. Battery sample + charging latch → low-battery state machine. Only when `cold_boot && normal_cycle` (after the decision) start the BLE OTA window (invalid ordinary config with a valid OTA passkey still opens authenticated OTA on cold boot; invalid OTA passkey suppresses only BLE OTA and normal tracking still runs if ordinary config is valid; low-battery CONFIRM/PERMANENT never opens it).
 4. Wake cycle: `CONFIRM`: set `gnss_powered_off`, power off GNSS/FEM/radio, sleep 60 s; `PERMANENT`: `ota_shutdown_bounded()`, power off GNSS/FEM/radio/BLE, `esp_deep_sleep_start()` with no timer source; `NONE`: GNSS fix (cold timeout when cold boot, power-down strategy, or `gnss_powered_off`; clear flag after init) → radiolib init/TX:
    - if valid fix: send Position; on TX success update `last_pos` in RTC; compute moved;
    - send Telemetry (unless ADC failed); NodeInfo if due (heartbeat `cfg->nodeinfo_heartbeat_s`);
@@ -170,7 +173,7 @@ Boot/reset matrix:
 
 ## 7. Security, privacy, licensing
 - PSK only in gitignored `config/tracker_local.h`; compiled into the app image (approved); never in logs or committed files. `config/tracker_local.example.h` holds no secrets.
-- BLE OTA unauthenticated by design; physical reset access gates the 300 s window; only POWERON/EXT resets open it.
+- BLE OTA requires authenticated, encrypted pairing with a reusable 6-digit static passkey compiled into the firmware (`TRACKER_OTA_PASSKEY`, never logged); no bonds/keys stored in NVS; physical reset access still gates the 300 s window and only POWERON/EXT resets open it. The PIN does not provide firmware-signature verification, pairing-attempt throttling, or flash-extraction protection.
 - No public MQTT; private channel only.
 - Vendored Meshtastic protobuf code is GPL-3.0; project effectively GPL-3.0 if distributed. nanopb zlib, RadioLib MIT, minmea WTFPL, ble_ota Apache-2.0.
 
@@ -180,7 +183,7 @@ Boot/reset matrix:
 - First flash overwrites the current Meshtastic-fork firmware (different bootloader/partitions/app): back up current Meshtastic config first (channel name/PSK, region/preset/LoRa params, node number/names). Fill `config/tracker_local.h`, then full chip erase (`esptool erase_flash`) + flash bootloader/partition/app (or `firmware.factory.bin`); boot once. The `nvs` partition stays in the table for ESP-IDF/BLE internal data.
 - Later updates via BLE OTA (`.bin` from PlatformIO build) or USB flashing; the new image carries its own compiled-in configuration and NVS is untouched.
 - Reconfiguring: edit `config/tracker_local.h`, rebuild, and flash or OTA. No NVS erase, reset sequence or menuconfig.
-- No valid config (e.g. PSK empty or node number 0) → no TX; only cold-boot BLE OTA window.
+- No valid ordinary config (e.g. PSK empty or node number 0) with a valid OTA passkey → no TX; only the authenticated cold-boot BLE OTA window. Invalid OTA passkey → no BLE OTA (normal tracking still runs if ordinary config is valid; otherwise USB recovery).
 
 ## 9. VS Code tasks (`.vscode/tasks.json`, U0)
 
@@ -240,10 +243,10 @@ Hardware/bench acceptance (manual, per `REQUIREMENTS.md` §7): reset matrix; OTA
 
 ## 12. Verification status and gaps
 
-Automated checks passed locally (2026-12-27; details in `VERIFICATION.md`): 8 host suites (`bash test/host/test.sh`) and `pio run -e heltec_v4` (firmware.bin ~672 KB, Flash 10.2 %, RAM 7.2 %). No hardware/serial port was available.
+Automated checks passed locally (2026-12-27; details in `VERIFICATION.md`): 8 host suites (`bash test/host/test.sh`) and `pio run -e heltec_v4` (firmware.bin 673,280 bytes, Flash 10.3 %, RAM 7.2 %). No hardware/serial port was available.
 
 Still unverified (needs hardware/on-air):
-- Official ESP BLE OTA Android/iOS app interoperability, GAP name `nimble-ble-ota`, stall/disconnect/rollback and NVS-untouched behavior, and fault-injection of stuck BUSY/NimBLE teardown/blocked flash write.
+- Official ESP BLE OTA Android/iOS app interoperability with the PIN pairing flow (system prompt, wrong/cancel PIN, reconnect), GAP name `nimble-ble-ota`, unauthenticated attribute/CCCD rejection, stall/disconnect/rollback and NVS-untouched behavior, and fault-injection of stuck BUSY/NimBLE teardown/blocked flash write.
 - Hardware: reset-button reset-reason mapping, FEM auto-detect + VEXT/TX power (conducted output), L76K power sequencing/standby current/hot-fix timing/90 s recovery, GPIO hold across deep sleep, ADC accuracy, 13.2/13.0 V latch, low-battery permanent sleep/reset recovery, watchdog reset matrix, all NFR-1 currents and soak.
 - Receiver inputs (channel name/PSK, LoRa params, tracker node number/names) are configured in `config/tracker_local.h`; on-air reception/HA updates unverified; Meshtastic 2.8 Strict signing future risk.
 
@@ -265,7 +268,7 @@ build passed):
 - Meshtastic firmware tag `v2.7.26.54e0d8d`: `src/mesh/RadioInterface.h` (16-byte header), `CryptoEngine.cpp`/`CryptoEngine.h` (initNonce: packet id u64 at 0, from u32 at 8; CTR counter size 4), `Channels.cpp` (hash/PSK), `Router.cpp`/`FloodingRouter.cpp` (relay_node = last byte of node num; generatePacketId random), `SX126xInterface.cpp` (RadioLib usage), `NodeDB.cpp`, `PositionModule.cpp`, `src/platform/esp32/main-esp32.cpp` (deep sleep without timer for DELAY_FOREVER), `Power.cpp`/`PowerFSM.cpp`/`sleep.cpp` (low-battery behavior). Local fork `.pio/libdeps/heltec_v4_12v/Crypto/CTR.cpp` (`setCounterSize(4)`: big-endian increment in last 4 bytes).
 - Generated protobufs: `meshtastic/firmware` tag `v2.7.26.54e0d8d` `src/mesh/generated/meshtastic/` (nanopb 0.4.9.1); meshtastic/protobufs GPL-3.0.
 - RadioLib 8.0.0: `jgromes/RadioLib` (MIT), `idf_component.yml`, `CMakeLists.txt`, `src/hal/ESP-IDF/EspHal.{h,cpp}`, `examples/NonArduino/ESP-IDF` (CONFIG_FREERTOS_HZ=1000).
-- `espressif/ble_ota` 0.1.18 (`esp-iot-solution/components/bluetooth/ble_profiles/esp/ble_ota`, Apache-2.0), example `examples/bluetooth/ble_ota/main/app_main.c`; official apps `EspressifApps/esp-ble-ota-android`, `esp-ble-ota-ios`.
+- `espressif/ble_ota` 0.1.18 (`esp-iot-solution/components/bluetooth/ble_profiles/esp/ble_ota`, commit `e1a8f5c3e07d17218fbefeec996520536e2d282d`, Apache-2.0), vendored in `components/ble_ota/` with local pairing/auth patch (`PATCHES.md`), example `examples/bluetooth/ble_ota/main/app_main.c`; official apps `EspressifApps/esp-ble-ota-android`, `esp-ble-ota-ios`.
 - minmea: `github.com/kosma/minmea` (WTFPL).
 - Installed framework: `~/.platformio/packages/framework-espidf` (5.5.5); pioarduino platform source `~/.platformio/platforms/espressif32@src-dabc7c9195e5e9fb575450207338ba15` (builder `espidf.py`, `component_manager.py`).
 - Plan assessment 2026-12-27: blocking findings B1–B6 integrated into `REQUIREMENTS.md` and this design (reset-reason gate, OTA progress timeout, low_batt_mv 11890, NVS add-only migration, packet-ID seeding, relay_node byte).

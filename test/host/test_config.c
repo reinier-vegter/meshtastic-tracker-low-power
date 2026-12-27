@@ -194,10 +194,31 @@ static int test_psk(void)
     return 0;
 }
 
+static int test_ota_passkey(void)
+{
+    /* PIN validation is separate from config_is_valid(): an invalid PIN disables
+     * only BLE OTA, not normal tracker operation. */
+    tracker_config_t cfg;
+    make_valid(&cfg);
+    cfg.ota_passkey = 0;
+    CHECK(config_is_valid(&cfg));
+    cfg.ota_passkey = 1000000u;
+    CHECK(config_is_valid(&cfg));
+
+    CHECK(!config_ota_passkey_valid(0));
+    CHECK(!config_ota_passkey_valid(99999u));
+    CHECK(config_ota_passkey_valid(100000u));
+    CHECK(config_ota_passkey_valid(999999u));
+    CHECK(!config_ota_passkey_valid(1000000u));
+    CHECK(!config_ota_passkey_valid(UINT32_MAX));
+    return 0;
+}
+
 int main(void)
 {
     if (test_invalid_config() != 0) return 1;
     if (test_psk() != 0) return 1;
+    if (test_ota_passkey() != 0) return 1;
     printf("config: all checks passed\n");
     return 0;
 }

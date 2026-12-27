@@ -245,10 +245,21 @@ void ota_window_start(const tracker_config_t *cfg)
         return;
     }
 
+    if (!cfg || !config_ota_passkey_valid(cfg->ota_passkey)) {
+        ESP_LOGE(TAG, "BLE OTA disabled: TRACKER_OTA_PASSKEY must be a 6-digit PIN (100000-999999)");
+        return;
+    }
+
     s_window_s = (cfg && cfg->ota_window_s) ? cfg->ota_window_s : OTA_DEFAULT_WINDOW_S;
     s_progress_timeout_s = (cfg && cfg->ota_progress_timeout_s)
                                ? cfg->ota_progress_timeout_s
                                : OTA_DEFAULT_PROGRESS_TIMEOUT_S;
+
+    esp_err_t err = esp_ble_ota_set_passkey(cfg->ota_passkey);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "BLE OTA disabled: passkey configuration failed: %s", esp_err_to_name(err));
+        return;
+    }
 
     s_stopping = false;
     s_writer_exited = false;
@@ -258,7 +269,6 @@ void ota_window_start(const tracker_config_t *cfg)
     s_drop_fw_len = 0;
     s_last_activity_ms = ota_now_ms();
 
-    esp_err_t err = ESP_OK;
     esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
 
     s_ringbuf = xRingbufferCreate(OTA_RINGBUF_SIZE, RINGBUF_TYPE_BYTEBUF);

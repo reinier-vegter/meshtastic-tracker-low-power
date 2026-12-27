@@ -66,6 +66,7 @@ typedef struct {
 
     uint16_t ota_window_s;
     uint16_t ota_progress_timeout_s;
+    uint32_t ota_passkey;
 
     uint16_t gnss_timeout_s;
     uint16_t gnss_cold_timeout_s;
@@ -79,6 +80,10 @@ esp_err_t config_load(tracker_config_t *cfg);
 
 /* Validates channel, PSK, node identity and radio/interval parameters. */
 bool config_is_valid(const tracker_config_t *cfg);
+
+/* Validates the 6-digit BLE OTA passkey separately from config_is_valid();
+ * an invalid passkey disables only BLE OTA, not normal tracker operation. */
+bool config_ota_passkey_valid(uint32_t passkey);
 
 /* Parses a PSK string into bytes: hex (2, 32 or 64 digits) or Meshtastic
  * base64 (padded, standard or URL-safe alphabet) decoding to 1, 16 or 32 bytes. */

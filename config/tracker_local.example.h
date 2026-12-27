@@ -73,6 +73,11 @@
 #define TRACKER_OTA_WINDOW_S 300
 #define TRACKER_OTA_PROGRESS_TIMEOUT_S 60
 
+/* BLE OTA pairing PIN: 6 digits, 100000-999999. Entered in the phone's Bluetooth
+ * pairing dialog. Change this before flashing; an invalid/missing PIN disables
+ * only BLE OTA (USB recovery), not normal tracking. Never logged. */
+#define TRACKER_OTA_PASSKEY 123456
+
 /* GNSS timeouts (hot / cold) and strategy: "standby" or "power_down". */
 #define TRACKER_GNSS_TIMEOUT_S 60
 #define TRACKER_GNSS_COLD_TIMEOUT_S 90

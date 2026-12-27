@@ -89,6 +89,8 @@ After the cycle, the next deep-sleep interval is:
 - Timer wake, OTA software restart, watchdog, panic and brownout resets must not enable BLE.
 - On a cold boot, enable BLE for 300 s.
 - During the window the device stays awake and runs the Espressif BLE OTA profile (compatible with the official ESP BLE OTA Android/iOS app), advertising a recognizable device name.
+- BLE OTA requires an authenticated, encrypted pairing using a compiled-in 6-digit passkey (`TRACKER_OTA_PASSKEY`, 100000–999999) entered in the phone's system pairing dialog. The tracker stores no bonds or keys in NVS; every connection requires pairing. The passkey is never logged.
+- A missing or invalid OTA passkey disables only BLE OTA (no BLE init or advertising, with a non-secret error log); normal tracking continues when the rest of the configuration is valid. If both the tracker configuration and the OTA passkey are invalid, the device neither transmits nor offers BLE OTA and requires USB recovery.
 - The initial normal position/telemetry cycle runs once at window entry; the window does not otherwise change the TX schedule.
 - A pending OTA image verified after an OTA restart still runs the normal cycle and confirms or rolls back the image (FR-9), without opening the BLE window.
 - Once the window expires without an OTA session, stop NimBLE and the BT controller explicitly, disable BLE and enter deep sleep with the normal interval.
@@ -99,14 +101,15 @@ After the cycle, the next deep-sleep interval is:
 - Use the two OTA app partitions and bootloader rollback (`esp_ota`); the OTA image is our own application `.bin`.
 - A new image must mark itself valid (`esp_ota_mark_app_valid_cancel_rollback()`) after passing boot self-check: completing one normal wake cycle (battery sample, GNSS attempt, TX attempt); a failed or unconfirmed image rolls back to the previous firmware.
 - Tracker configuration is compiled into the app image from files under `config/`; an OTA update installs the new image with its own compiled-in configuration. The firmware must never erase or repurpose the NVS partition.
-- OTA component: `espressif/ble_ota` (fallback `espressif/esp_ota_service` if needed); no custom phone app.
+- OTA component: `espressif/ble_ota` 0.1.18 vendored in `components/ble_ota` with local authenticated-pairing patches (`components/ble_ota/PATCHES.md`); fallback `espressif/esp_ota_service` if needed; no custom phone app.
 
 ### FR-10 — Configuration
-- All tracker settings live in files under `config/` in the project and are compiled into the firmware image (no menuconfig, no NVS-stored tracker configuration): channel name and PSK, LoRa region label and modem settings/frequency, hop limit, TX power, node number, long/short name, wake intervals, movement threshold, battery enable/GPIO/ADC channel/attenuation/multiplier/OCV table, charging thresholds, low-battery thresholds/confirmation, OTA window and progress timeout, GNSS timeout and GNSS power strategy.
+- All tracker settings live in files under `config/` in the project and are compiled into the firmware image (no menuconfig, no NVS-stored tracker configuration): channel name and PSK, LoRa region label and modem settings/frequency, hop limit, TX power, node number, long/short name, wake intervals, movement threshold, battery enable/GPIO/ADC channel/attenuation/multiplier/OCV table, charging thresholds, low-battery thresholds/confirmation, OTA window, progress timeout and OTA passkey, GNSS timeout and GNSS power strategy.
 - Defaults: those in section 5. `config/tracker_local.h` (gitignored; copied from `config/tracker_local.example.h`) holds all settings including channel name and PSK (hex or Meshtastic base64); it is compiled into the firmware and never logged or committed.
 - Reconfiguring: edit the config file(s), rebuild, and flash or OTA the new image. No NVS erase or reset sequence is required.
 - The `nvs` partition (0x9000, 0x5000) remains reserved for ESP-IDF/BLE internal data; it is not used for tracker settings.
-- If no valid configuration exists (missing/invalid channel, PSK or node identity, or failed validation), the node shall not transmit; only the BLE OTA window is active on a cold boot.
+- If no valid ordinary configuration exists (missing/invalid channel, PSK or node identity, or failed validation) but the OTA passkey is valid, the node shall not transmit; the authenticated BLE OTA window is still active on a cold boot.
+- The OTA passkey is validated separately from ordinary configuration. If the OTA passkey is invalid, BLE OTA is not started; if ordinary configuration is also invalid, the node neither transmits nor offers OTA (USB recovery). A valid ordinary configuration with an invalid OTA passkey still runs normally without BLE OTA.
 
 ## 3. Non-functional requirements
 
@@ -136,7 +139,7 @@ After the cycle, the next deep-sleep interval is:
 
 ### NFR-5 — Security and privacy
 - Only the private-channel PSK protects positions; the PSK lives in the gitignored `config/tracker_local.h`, is compiled into the app image, and never appears in logs or the repo.
-- BLE is enabled only during the 300 s cold-boot window; the Espressif BLE OTA profile does not authenticate the uploader, so physical reset access is the protection (accepted limitation).
+- BLE is enabled only during the 300 s cold-boot window. OTA requires authenticated, encrypted pairing with a reusable 6-digit static passkey compiled into the firmware (`TRACKER_OTA_PASSKEY`, never logged); no bonds or keys are stored in NVS. Physical reset access still gates availability of the window. The PIN does not provide firmware-signature verification, pairing-attempt throttling, or protection against flash extraction.
 - No public MQTT or other network exposure from the tracker.
 
 ### NFR-6 — Maintainability and testability
@@ -209,6 +212,6 @@ Broadcast packet on the private channel, all multi-byte fields little-endian:
 - Reset matrix: power-on and reset-pin boot advertise BLE for 300 s; timer wake, `esp_restart()`, task watchdog and brownout do not enable BLE; a pending OTA image confirms after the first successful normal cycle or rolls back.
 - Low-battery: below 11.89 V the initial sample plus three 60 s re-checks skip GNSS/TX; a transient recovery cancels confirmation; persistent low enters permanent deep sleep with no timer wake, GNSS/FEM/radio/BLE off; hardware reset with voltage restored resumes operation.
 - On air: a Meshtastic 2.7.26 receiver gets position and telemetry from the tracker on the private channel; Home Assistant device tracker and battery sensors update; captured frame compared with the 2.7.26 spec including `relay_node = node & 0xFF`, and packet IDs differ across reset cycles.
-- OTA: official ESP BLE OTA Android app flashes a new `.bin` inside the cold-boot window; disconnect mid-transfer aborts within the progress timeout, keeps the previous image bootable, stops BLE and reaches deep sleep; failed image rolls back; the new image runs with its compiled-in configuration and NVS is untouched; timer wake confirms BLE stays off.
-- No valid configuration: the node never transmits; a cold boot still offers the BLE OTA window; a timer wake reaches deep sleep.
+- OTA: official ESP BLE OTA Android app prompts for the 6-digit PIN via Android's system pairing dialog and flashes a new `.bin` inside the cold-boot window; wrong/cancelled PIN and unauthenticated characteristic/CCCD access are rejected; reconnect prompts again; no PIN appears in logs; disconnect mid-transfer aborts within the progress timeout, keeps the previous image bootable, stops BLE and reaches deep sleep; failed image rolls back; the new image runs with its compiled-in configuration and NVS is untouched; timer wake confirms BLE stays off.
+- No valid configuration: with a valid OTA passkey the node never transmits but a cold boot still offers authenticated BLE OTA; with an invalid OTA passkey BLE is not initialized (normal tracking still runs if ordinary config is valid; otherwise USB recovery is required); a timer wake reaches deep sleep.
 - Soak: several days on battery, verifying cadence (900 s default, 300 s while charging or moving) and no unexpected wakeups.

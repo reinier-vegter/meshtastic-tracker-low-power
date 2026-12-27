@@ -94,9 +94,14 @@ and no tracker configuration in NVS.
   inside); it is compiled into the app image. The template's LoRa defaults are EU_868,
   BW 62.5 kHz / UI "62 kHz", SF 7, CR 5, frequency override 869.618 MHz, hop limit 3,
   TX power 27 dBm, sync 0x2B, preamble 16.
-- `src/config.c` validates the compiled settings at boot. If anything is invalid (e.g. empty or
-  malformed PSK, channel name `changeme`, node number 0, out-of-range LoRa settings), the firmware
-  logs an error and transmits nothing; a cold boot still opens the BLE OTA window.
+- `src/config.c` validates the compiled settings at boot. If ordinary settings are invalid (e.g.
+  empty or malformed PSK, channel name `changeme`, node number 0, out-of-range LoRa settings), the
+  firmware logs an error and transmits nothing; a cold boot still opens the authenticated BLE OTA
+  window if `TRACKER_OTA_PASSKEY` is a valid 6-digit PIN (100000–999999).
+- `TRACKER_OTA_PASSKEY` is validated separately. An invalid/missing PIN disables only BLE OTA (no
+  BLE init/advertising) with a non-secret error log; normal tracking continues when the rest of the
+  configuration is valid. If both ordinary config and the PIN are invalid, neither TX nor OTA runs
+  and USB recovery is required. The PIN is never logged.
 - **To change settings**: edit `config/tracker_local.h`, rebuild, and flash or send the new `.bin`
   via BLE OTA. No NVS erase or reset sequence is needed. The OTA image carries its own configuration.
 - First-time migration from Meshtastic firmware: back up the existing channel name/PSK, LoRa
@@ -120,7 +125,14 @@ BLE OTA window.
 - The tracker sleeps with BLE off; press reset or power-cycle it to open the window, then use the
   official **Espressif ESP BLE OTA** app (Android/iOS) with the `.pio/build/heltec_v4/firmware.bin`
   image. The device advertises with the `espressif/ble_ota` default GAP name `nimble-ble-ota`.
-- OTA is unauthenticated in this design; physical access to the reset button is the gate.
+- OTA requires BLE pairing with the 6-digit `TRACKER_OTA_PASSKEY` compiled into the firmware. The
+  official ESP BLE OTA app has no PIN field of its own; Android's system pairing dialog prompts for
+  the PIN when the app connects (stock app + OS retry; real-phone compatibility must be verified on
+  the bench). Wrong/cancelled pairing cannot start an OTA session.
+- The tracker stores no bonds or keys in NVS, so each connection requires pairing again. Android may
+  retain a stale pairing record; if pairing fails after a tracker reflash, use "Forget device" on
+  the phone. The PIN is reusable and has no pairing-attempt throttling; it is not firmware-signature
+  verification or protection against flash extraction.
 - A new image is marked pending by the bootloader. After the first successful normal cycle it is
   confirmed (`esp_ota_mark_app_valid_cancel_rollback()`); if it fails to boot or never completes a
   cycle, the bootloader rolls back. The new image runs with its own compiled-in config; NVS is
@@ -156,7 +168,8 @@ BLE OTA window.
   `gnss.c/.h`, `gnss_parse.c/.h`, `radio.cpp/.h`, `fem_power.c/.h`, `mesh_format.c/.h`,
   `mesh_payload.c/.h`, `mesh_frame.c/.h`, `mesh_tx.c/.h`, `ota.c/.h`, `idf_component.yml`.
 - `components/`: vendored `nanopb` 0.4.9.3, Meshtastic 2.7.26 generated protos (GPL-3.0), `minmea`
-  (patched `minmea_timegm` for ESP-IDF newlib), and `RadioLib` 8.0.0 with bounded SX126x BUSY waits
+  (patched `minmea_timegm` for ESP-IDF newlib), `ble_ota` 0.1.18 with authenticated-pairing patches
+  (`components/ble_ota/PATCHES.md`), and `RadioLib` 8.0.0 with bounded SX126x BUSY waits
   (`components/RadioLib/PATCHES.md`); `components/README.md` records provenance.
 - `test/host/`: assert-based host tests; `test/host/test.sh` runner.
 - `docs/hardware/`: 12 V battery divider schematic, stripboard layout and BOM notes.
