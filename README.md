@@ -27,6 +27,34 @@ Specification: [`REQUIREMENTS.md`](REQUIREMENTS.md). Design and verification gap
   `ota_1` 0x650000/0x640000. The `nvs` partition is only for ESP-IDF/BLE internal data; tracker
   settings are not stored there and the firmware never erases it.
 
+## 12 V battery measurement hardware
+
+The 12 V battery is measured with a passive 16.1:1 divider feeding GPIO6 (ADC1_CH5):
+
+- Schematic: [`docs/hardware/heltec-v4-12v-schema.png`](docs/hardware/heltec-v4-12v-schema.png)
+  ([SVG](docs/hardware/heltec-v4-12v-schema.svg))
+- Stripboard layout: [`docs/hardware/heltec-v4-stripboard.png`](docs/hardware/heltec-v4-stripboard.png)
+  ([SVG](docs/hardware/heltec-v4-stripboard.svg))
+- Full wiring, test and safety notes: [`docs/hardware/12v-sense.md`](docs/hardware/12v-sense.md)
+
+**BOM**
+
+| Ref | Value | Notes |
+| --- | --- | --- |
+| R1a | 1 MΩ, 1 %, 0.25 W | upper part of R1 |
+| R1b | 510 kΩ, 1 %, 0.25 W | series with R1a; 1.51 MΩ total |
+| R2 | 100 kΩ, 1 %, 0.25 W | lower part, to GND |
+| C1 | 100 nF, X7R, ≥ 16 V | across R2, near the midpoint |
+| D2–D6 | 5× 1N914 / 1N4148 | series clamp, cathode to GND |
+| D7 | 1× 1N914 / 1N4148 | optional negative clamp, cathode to GPIO6 |
+| F1 | 1 A fuse | slow-blow preferred; 2 A if charger feeds heavy loads |
+| MCU | Heltec WiFi LoRa 32 V4 OLED | 3.3 V logic |
+
+Battery+ → F1 → R1a + R1b → GPIO6, with R2 (and C1, D2–D6) from GPIO6 to GND. Battery−, charger,
+sense circuit and Heltec share one GND. The firmware multiplier is `16.44` (calibrated; nominal
+ratio 16.1) in `src/battery.c`. No TVS or reverse-polarity protection is included — see the
+hardware notes before installing.
+
 ## Build
 
 PlatformIO Core 6.2.1 runs from the existing pioarduino virtualenv (the `pio` on PATH is an older
@@ -123,5 +151,6 @@ BLE OTA window.
   (patched `minmea_timegm` for ESP-IDF newlib), and `RadioLib` 8.0.0 with bounded SX126x BUSY waits
   (`components/RadioLib/PATCHES.md`); `components/README.md` records provenance.
 - `test/host/`: assert-based host tests; `test/host/test.sh` runner.
+- `docs/hardware/`: 12 V battery divider schematic, stripboard layout and BOM notes.
 - `boards/heltec_v4.json`, `partitions.csv`, `sdkconfig.defaults`, `platformio.ini`, `version.txt`.
 - [`DESIGN.md`](DESIGN.md), [`REQUIREMENTS.md`](REQUIREMENTS.md), [`VERIFICATION.md`](VERIFICATION.md).

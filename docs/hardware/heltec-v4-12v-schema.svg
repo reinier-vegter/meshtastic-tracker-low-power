@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" width="1000" height="800" role="img" aria-label="Compleet schema: 12 V-accuspanning meten met een Heltec WiFi LoRa 32 V4 via GPIO6">
+  <style>
+    svg{background:#ffffff;font-family:Arial,Helvetica,sans-serif}
+    .wire{fill:none;stroke:#172033;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .node{fill:#172033}
+    .part{fill:#f7f9fc;stroke:#172033;stroke-width:1.7}
+    .block{fill:#eef4ff;stroke:#315f9b;stroke-width:2}
+    .panel{fill:#f5f7fa;stroke:#c8d0dc;stroke-width:1.3}
+    .title{fill:#172033;font-size:25px;font-weight:700}
+    .subtitle{fill:#526075;font-size:14px}
+    .section{fill:#172033;font-size:17px;font-weight:700}
+    .label{fill:#172033;font-size:14px}
+    .small{fill:#526075;font-size:12px}
+    .tiny{fill:#526075;font-size:11px}
+    .value{fill:#174f92;font-size:14px;font-weight:700}
+    .warn{fill:#8b3b16;font-size:11.5px}
+    .code{fill:#172033;font-family:Consolas,Menlo,monospace;font-size:12px}
+  </style>
+
+  <text x="28" y="34" class="title">Heltec V4 — 12 V-accuspanning meten via GPIO6</text>
+  <text x="28" y="56" class="subtitle">Passieve 16,1:1-deler · één gemeenschappelijke GND · custom Meshtastic-variant · geen ADS1115</text>
+
+  <!-- ================= Auto-accu ================= -->
+  <text x="28" y="92" class="section">Auto-accu</text>
+  <text x="18" y="154" class="value">+</text>
+  <text x="18" y="220" class="value">−</text>
+  <path class="wire" d="M60 120V150 M60 210V560"/>
+  <path class="wire" d="M33 150H87 M42 162H78 M33 174H87 M42 186H78 M33 198H87 M42 210H78"/>
+
+  <!-- ================= Zekering ================= -->
+  <path class="wire" d="M60 120H95"/>
+  <rect x="95" y="110" width="46" height="20" class="part"/>
+  <text x="95" y="146" class="label">F1 1 A</text>
+  <path class="wire" d="M141 120H250"/>
+  <circle cx="250" cy="120" r="4" class="node"/>
+  <text x="170" y="110" class="small">beveiligde accu+</text>
+
+  <!-- ================= Bestaande USB-lader ================= -->
+  <rect x="800" y="70" width="170" height="100" class="block" rx="8"/>
+  <text x="812" y="96" class="value">Bestaande</text>
+  <text x="812" y="115" class="value">USB-lader</text>
+  <text x="812" y="136" class="small">12 V -&gt; 5 V</text>
+  <text x="742" y="112" class="small">12 V in</text>
+  <path class="wire" d="M250 120H800"/>
+  <path class="wire" d="M860 170V250"/>
+  <text x="872" y="205" class="small">USB 5 V</text>
+  <path class="wire" d="M970 150H985V560"/>
+
+  <!-- ================= R1a ================= -->
+  <path class="wire" d="M250 120V170"/>
+  <rect x="238" y="170" width="24" height="54" class="part"/>
+  <text x="276" y="192" class="label">R1a = 1 MΩ</text>
+  <text x="276" y="209" class="tiny">1 %</text>
+
+  <!-- ================= R1b ================= -->
+  <path class="wire" d="M250 224V250"/>
+  <rect x="238" y="250" width="24" height="54" class="part"/>
+  <text x="276" y="272" class="label">R1b = 510 kΩ</text>
+  <text x="276" y="289" class="tiny">1 % · in serie met R1a</text>
+
+  <!-- ================= Meetknooppunt ================= -->
+  <path class="wire" d="M250 304V330"/>
+  <circle cx="250" cy="330" r="4.5" class="node"/>
+  <text x="270" y="320" class="value">MEETPUNT = Vaccu ÷ 16,1</text>
+  <path class="wire" d="M250 330H800"/>
+
+  <!-- ================= R2 ================= -->
+  <path class="wire" d="M250 330V370 M250 424V560"/>
+  <rect x="238" y="370" width="24" height="54" class="part"/>
+  <text x="276" y="392" class="label">R2 = 100 kΩ</text>
+  <text x="276" y="409" class="tiny">1 % · naar GND</text>
+
+  <!-- ================= C1 ================= -->
+  <path class="wire" d="M250 330H160V374 M160 388V560"/>
+  <path class="wire" d="M140 374H180 M140 388H180"/>
+  <text x="95" y="366" class="label">C1</text>
+  <text x="74" y="412" class="small">100 nF</text>
+  <text x="74" y="428" class="tiny">X7R · 50 V</text>
+
+  <!-- ================= D2..D6: vijf in serie ================= -->
+  <circle cx="520" cy="330" r="4" class="node"/>
+  <path class="wire" d="M520 330V342"/>
+
+  <polygon points="508,342 532,342 520,356" class="part"/>
+  <path class="wire" d="M508 356H532 M520 356V368"/>
+  <text x="538" y="354" class="small">D2 · 1N914</text>
+
+  <polygon points="508,368 532,368 520,382" class="part"/>
+  <path class="wire" d="M508 382H532 M520 382V394"/>
+  <text x="538" y="380" class="small">D3 · 1N914</text>
+
+  <polygon points="508,394 532,394 520,408" class="part"/>
+  <path class="wire" d="M508 408H532 M520 408V420"/>
+  <text x="538" y="406" class="small">D4 · 1N914</text>
+
+  <polygon points="508,420 532,420 520,434" class="part"/>
+  <path class="wire" d="M508 434H532 M520 434V446"/>
+  <text x="538" y="432" class="small">D5 · 1N914</text>
+
+  <polygon points="508,446 532,446 520,460" class="part"/>
+  <path class="wire" d="M508 460H532 M520 460V472"/>
+  <text x="538" y="458" class="small">D6 · 1N914</text>
+
+  <path class="wire" d="M520 472V560"/>
+  <text x="538" y="480" class="tiny">anode boven · kathode onder</text>
+
+  <!-- ================= D7: optioneel, antiparallel ================= -->
+  <circle cx="680" cy="330" r="4" class="node"/>
+  <path class="wire" d="M680 330V384 M680 402V560"/>
+  <path class="wire" d="M668 384H692"/>
+  <polygon points="680,384 668,402 692,402" class="part"/>
+  <text x="700" y="390" class="small">D7 · 1N914</text>
+  <text x="700" y="407" class="tiny">kathode -&gt; GPIO6</text>
+  <text x="700" y="423" class="tiny">anode -&gt; GND</text>
+  <text x="700" y="440" class="tiny">(optioneel)</text>
+
+  <!-- ================= Heltec V4 ================= -->
+  <rect x="800" y="250" width="170" height="170" class="block" rx="9"/>
+  <text x="815" y="278" class="section">Heltec V4</text>
+  <text x="815" y="297" class="small">WiFi LoRa 32 OLED</text>
+  <text x="812" y="324" class="value">GPIO6</text>
+  <text x="812" y="341" class="small">ADC1_CH5</text>
+  <text x="812" y="372" class="small">Device Metrics</text>
+  <text x="812" y="389" class="small">stuurt geschaalde Vbat</text>
+  <path class="wire" d="M850 420V560"/>
+  <text x="860" y="440" class="small">GND</text>
+
+  <!-- ================= Gemeenschappelijke GND-rail ================= -->
+  <path class="wire" d="M60 560H985"/>
+  <circle cx="160" cy="560" r="4" class="node"/>
+  <circle cx="250" cy="560" r="4" class="node"/>
+  <circle cx="520" cy="560" r="4" class="node"/>
+  <circle cx="680" cy="560" r="4" class="node"/>
+  <circle cx="850" cy="560" r="4" class="node"/>
+  <path class="wire" d="M378 566H422 M386 573H414 M394 580H406"/>
+  <text x="432" y="577" class="small">GND</text>
+
+  <!-- ================= Specificaties ================= -->
+  <rect x="28" y="600" width="458" height="120" class="panel" rx="7"/>
+  <text x="43" y="624" class="section">Elektrische specificaties</text>
+  <text x="43" y="648" class="label">R1 = 1 MΩ + 510 kΩ = 1,51 MΩ</text>
+  <text x="43" y="668" class="label">Deler = (1,51 MΩ + 100 kΩ) / 100 kΩ = 16,1</text>
+  <text x="43" y="688" class="tiny">12,6 V -&gt; 0,783 V · 14,4 V -&gt; 0,894 V · 16 V -&gt; 0,994 V op GPIO6</text>
+  <text x="43" y="707" class="tiny">Delerstroom bij 12,6 V: ca. 7,8 µA · C1 met 93,8 kΩ: ca. 17 Hz laagdoorlaat</text>
+
+  <!-- ================= Firmware ================= -->
+  <rect x="502" y="600" width="468" height="120" class="panel" rx="7"/>
+  <text x="517" y="624" class="section">Custom variant.h — Heltec V4 OLED</text>
+  <text x="517" y="648" class="code">BATTERY_PIN 6</text>
+  <text x="517" y="667" class="code">ADC_CHANNEL ADC1_GPIO6_CHANNEL</text>
+  <text x="517" y="686" class="code">ADC_ATTENUATION ADC_ATTEN_DB_2_5</text>
+  <text x="517" y="705" class="code">ADC_MULTIPLIER 16.1</text>
+
+  <!-- ================= Waarschuwingen ================= -->
+  <rect x="28" y="730" width="942" height="62" class="panel" rx="7"/>
+  <text x="43" y="750" class="warn">Geen TVS. D2–D6 begrenzen alleen de meet-ingang op ca. 2–2,5 V; de USB-lader en Heltec-voeding zijn niet tegen automotive-surges beschermd.</text>
+  <text x="43" y="767" class="tiny">Test vóór aansluiten: gezekerde 12–13 V, meetpunt = Vin/16,1, diodestanden controleren, nooit &gt; 3,3 V op GPIO6.</text>
+  <text x="43" y="784" class="tiny">Na nameten: ADC_MULTIPLIER = (R1a+R1b+R2)/R2 of adc_multiplier_override in de app. LiPo-percentage is bij 12 V onbetrouwbaar.</text>
+</svg>
