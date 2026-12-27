@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Tracker: Build",
+      "type": "shell",
+      "options": { "env": { "PATH": "${env:HOME}/.venvs/pioarduino/bin:${env:PATH}" } },
+      "command": "pio run -e heltec_v4",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Tracker: Upload",
+      "type": "shell",
+      "options": { "env": { "PATH": "${env:HOME}/.venvs/pioarduino/bin:${env:PATH}" } },
+      "command": "pio run -e heltec_v4 -t upload",
+      "problemMatcher": []
+    },
+    {
+      "label": "Tracker: Monitor",
+      "type": "shell",
+      "options": { "env": { "PATH": "${env:HOME}/.venvs/pioarduino/bin:${env:PATH}" } },
+      "command": "pio device monitor -e heltec_v4",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Tracker: Upload + Monitor",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Tracker: Upload", "Tracker: Monitor"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Tracker: Host tests",
+      "type": "shell",
+      "options": { "env": { "PATH": "${env:HOME}/.venvs/pioarduino/bin:${env:PATH}" } },
+      "command": "bash test/host/test.sh",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Tracker: Size",
+      "type": "shell",
+      "options": { "env": { "PATH": "${env:HOME}/.venvs/pioarduino/bin:${env:PATH}" } },
+      "command": "pio run -e heltec_v4 -t size",
+      "problemMatcher": []
+    }
+  ]
+}

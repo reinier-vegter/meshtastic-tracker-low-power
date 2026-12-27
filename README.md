@@ -1,0 +1,127 @@
+# Low-power Meshtastic GPS tracker firmware (Heltec WiFi LoRa 32 V4)
+
+Standalone ESP-IDF firmware for the Heltec V4 (ESP32-S3 + SX1262 + FEM + L76K GNSS):
+one wake/sleep cycle, L76K GNSS fix, and Meshtastic 2.7.26-compatible encrypted uplink packets
+(Position, Telemetry, NodeInfo) on a Meshtastic channel. It is TX-only: no Meshtastic phone API,
+no channel receive/relay, no display.
+
+Specification: [`REQUIREMENTS.md`](REQUIREMENTS.md). Design and verification gaps: [`DESIGN.md`](DESIGN.md).
+
+## Hardware assumptions
+
+- Heltec WiFi LoRa 32 V4 (16 MB flash), powered from a 5 V supply.
+- Battery sense on GPIO6 (ADC1_CH5, 2.5 dB attenuation, curve-fit calibration, multiplier 16.44,
+  11-point OCV table 12650 mV = 100 % down to 11890 mV = 0 %); 55 Ah lead-acid bank.
+- GNSS L76K UART1 9600: ESP TX GPIO38, ESP RX GPIO39; VGNSS GPIO34 (active low), standby/wake GPIO40,
+  reset GPIO42; strategies `standby` (hot start, default; L76K WAKEUP low = standby, ~20 µA
+  datasheet) or `power-down` (VGNSS off, cold start). The Heltec V4 GNSS kit uses this same L76K
+  module/pinout, so GPS works without extra configuration (Meshtastic's Heltec V4 target is also
+  hardcoded for L76K).
+- SX1262: NSS 8, SCK 9, MOSI 10, MISO 11, RST 12, BUSY 13, DIO1 14, TCXO 1.8 V, DIO2 RF switch.
+- FEM auto-detected on GPIO2 after powering the FEM rail on GPIO7: GC1109 (CPS GPIO46) or KCT8103L
+  (CTX GPIO5). Override with `TRACKER_FEM` in `config/tracker_local.h`.
+- `TRACKER_TX_POWER_DBM` is the requested output at the FEM antenna port. `fem_power_convert()`
+  applies the Meshtastic 2.7.26 Heltec V4 gain tables (default 27 dBm → 18 dBm SX1262 for GC1109,
+  16 dBm for KCT8103L) and clamps the SX1262 setting to −9 dBm.
+- 16 MB partition table: `nvs` 0x9000/0x5000, `otadata` 0xe000/0x2000, `ota_0` 0x10000/0x640000,
+  `ota_1` 0x650000/0x640000. The `nvs` partition is only for ESP-IDF/BLE internal data; tracker
+  settings are not stored there and the firmware never erases it.
+
+## Build
+
+PlatformIO Core 6.2.1 runs from the existing pioarduino virtualenv (the `pio` on PATH is an older
+Core on Python 3.15 that the pioarduino builder rejects):
+
+```bash
+export PATH="$HOME/.venvs/pioarduino/bin:$PATH"
+pio run -e heltec_v4          # build; ESP-IDF 5.5.5 via pioarduino 55.03.312
+bash test/host/test.sh        # host unit tests (8 suites; mesh_frame needs OpenSSL libcrypto)
+pio run -e heltec_v4 -t size  # size report
+```
+
+Output: `.pio/build/heltec_v4/firmware.bin` (OTA image) and `firmware.factory.bin` (full image at
+0x0 including bootloader, partition table and OTA data).
+
+VS Code tasks in `.vscode/tasks.json` prepend `~/.venvs/pioarduino/bin` to PATH automatically:
+`Tracker: Build`, `Upload`, `Monitor`, `Upload + Monitor`, `Host tests`, `Size`.
+
+## Configuration
+
+All tracker settings are compiled into the firmware from one config header; there is no menuconfig
+and no tracker configuration in NVS.
+
+- **`config/tracker_local.h`** — local, gitignored copy of the configuration (start from
+  `config/tracker_local.example.h`). It holds everything: channel name and PSK (hex: 2/32/64
+  digits, or Meshtastic-app base64 decoding to 1/16/32 bytes), frequency/modem settings, hop limit,
+  TX power, node number/names, wake intervals, movement threshold, charging/low-battery thresholds,
+  OTA window/progress timeout, GNSS timeouts/strategy, FEM selection. Never commit it (the PSK is
+  inside); it is compiled into the app image. The template's LoRa defaults are EU_868,
+  BW 62.5 kHz / UI "62 kHz", SF 7, CR 5, frequency override 869.618 MHz, hop limit 3,
+  TX power 27 dBm, sync 0x2B, preamble 16.
+- `src/config.c` validates the compiled settings at boot. If anything is invalid (e.g. empty or
+  malformed PSK, channel name `changeme`, node number 0, out-of-range LoRa settings), the firmware
+  logs an error and transmits nothing; a cold boot still opens the BLE OTA window.
+- **To change settings**: edit `config/tracker_local.h`, rebuild, and flash or send the new `.bin`
+  via BLE OTA. No NVS erase or reset sequence is needed. The OTA image carries its own configuration.
+- First-time migration from Meshtastic firmware: back up the existing channel name/PSK, LoRa
+  parameters and node number/names, fill `config/tracker_local.h`, then erase the whole chip
+  (different bootloader/partition layout) before flashing this firmware:
+
+```bash
+pio run -e heltec_v4
+pio run -e heltec_v4 -t erase    # first migration only: full chip erase
+pio run -e heltec_v4 -t upload
+```
+
+On the first boot (power-on or reset button) the device runs one normal cycle and offers the 300 s
+BLE OTA window.
+
+## OTA updates
+
+- BLE is enabled only for 300 s after a **power-on or reset-pin boot** (`ESP_RST_POWERON` or
+  `ESP_RST_EXT`). Timer wakes, software resets, watchdog resets and brownout resets never open the
+  BLE window.
+- The tracker sleeps with BLE off; press reset or power-cycle it to open the window, then use the
+  official **Espressif ESP BLE OTA** app (Android/iOS) with the `.pio/build/heltec_v4/firmware.bin`
+  image. The device advertises with the `espressif/ble_ota` default GAP name `nimble-ble-ota`.
+- OTA is unauthenticated in this design; physical access to the reset button is the gate.
+- A new image is marked pending by the bootloader. After the first successful normal cycle it is
+  confirmed (`esp_ota_mark_app_valid_cancel_rollback()`); if it fails to boot or never completes a
+  cycle, the bootloader rolls back. The new image runs with its own compiled-in config; NVS is
+  untouched.
+- An interrupted transfer aborts after the 60 s progress timeout (`esp_ota_abort`), resumes
+  advertising within the remaining window if disconnected, and the device sleeps at window expiry.
+- Shutdown is bounded: the writer has 5 s to exit and NimBLE stop/deinit runs in a helper task with a
+  10 s limit. On timeout or failure the firmware restarts (bounded reset, unconfirmed image rolls
+  back) instead of sleeping with BLE or a flash write active. The task watchdog (120 s, panic reset)
+  covers `app_main`, the OTA writer and the idle tasks; a watchdog reset never opens the BLE window.
+
+## Wake cycle behavior
+
+1. Battery sample (15-sample average) updates the charging latch (enter > 13.2 V, exit < 13.0 V).
+2. Low battery (< 11.89 V): skip GNSS/TX and retry after 60 s; after the initial sample plus three low
+   re-checks (4 consecutive low samples), enter permanent deep sleep with no timer wakeup, GNSS/FEM/radio
+   off, until a reset/power cycle. Any sample >= 11.89 V cancels the sequence and runs a normal cycle.
+3. GNSS fix with timeout (60 s hot / 90 s cold; power-down strategy always uses the cold timeout,
+   and a wake recovering after a low-battery confirmation or invalid-config cycle that powered VGNSS
+   off also uses the cold timeout).
+4. Send NodeInfo (cold boot + configurable RTC-uptime heartbeat, default 24 h), Position if a valid
+   fix exists, Telemetry every cycle if the battery measurement succeeded. All packets are broadcast
+   on the configured private channel with the configured hop limit, `want_ack=0`, `via_mqtt=0`.
+5. Movement reference (last transmitted valid position) updates only after a successful Position TX.
+6. Sleep interval: 300 s when charging or moved > 100 m from the reference; otherwise 900 s. No fix
+   uses the charging latch only. Every timer wake runs the same single cycle; there are no other tasks.
+
+## Files
+
+- `config/`: `tracker_local.h` (gitignored local config incl. PSK and node identity),
+  `tracker_local.example.h` (repo template with placeholders).
+- `src/`: `main.c`, `config.c/.h`, `state.c/.h`, `battery.c/.h`, `battery_math.c/.h`, `schedule.c/.h`,
+  `gnss.c/.h`, `gnss_parse.c/.h`, `radio.cpp/.h`, `fem_power.c/.h`, `mesh_format.c/.h`,
+  `mesh_payload.c/.h`, `mesh_frame.c/.h`, `mesh_tx.c/.h`, `ota.c/.h`, `idf_component.yml`.
+- `components/`: vendored `nanopb` 0.4.9.3, Meshtastic 2.7.26 generated protos (GPL-3.0), `minmea`
+  (patched `minmea_timegm` for ESP-IDF newlib), and `RadioLib` 8.0.0 with bounded SX126x BUSY waits
+  (`components/RadioLib/PATCHES.md`); `components/README.md` records provenance.
+- `test/host/`: assert-based host tests; `test/host/test.sh` runner.
+- `boards/heltec_v4.json`, `partitions.csv`, `sdkconfig.defaults`, `platformio.ini`, `version.txt`.
+- [`DESIGN.md`](DESIGN.md), [`REQUIREMENTS.md`](REQUIREMENTS.md), [`VERIFICATION.md`](VERIFICATION.md).

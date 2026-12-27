@@ -1,0 +1,270 @@
+# Low-power Meshtastic GPS tracker firmware — Implementation design
+
+Status: approved for implementation (2026-12-27); requirements in `REQUIREMENTS.md` (updated with the FR-7/FR-8 corrections and decisions below).
+Target: Heltec WiFi LoRa 32 V4 (ESP32-S3, SX1262 + FEM, 16 MB flash, L76K GNSS), battery on GPIO6 as in the Meshtastic `heltec_v4_12v` variant.
+
+## 1. Approach and recorded decisions
+
+Standalone ESP-IDF application built with PlatformIO, reusing existing libraries/components for everything protocol-heavy. Custom code is limited to wiring and the small Meshtastic packet layer (~800–900 lines of C).
+
+Decisions (user-approved):
+- **Protobuf**: vendor nanopb 0.4.9.x + the Meshtastic 2.7.26 generated nanopb files. GPL-3.0 obligations apply if the firmware is ever distributed; private use carries none.
+- **Configuration (updated 2026-12-27 at user request)**: all settings are compiled into the firmware from `config/tracker_local.h` (gitignored, copied from repo template `config/tracker_local.example.h`): tunables (sleep intervals, charge/low-battery thresholds, OTA window, GNSS, LoRa/channel settings, node identity) plus channel name and PSK. There is no menuconfig step and no tracker config in NVS. Reconfigure by editing the file, rebuilding and flashing/OTA. The NVS partition stays reserved for ESP-IDF/BLE internals and is never erased by the firmware.
+- **OTA**: Espressif `espressif/ble_ota` NimBLE profile for the official ESP BLE OTA Android/iOS app; no Meshtastic phone API, no custom phone app.
+- **BLE gate**: 300 s window only when `esp_reset_reason()` is `ESP_RST_POWERON` or `ESP_RST_EXT`.
+- **Charging latch**: enter > 13.2 V, exit < 13.0 V, retained in RTC memory.
+- **Low battery**: permanent deep sleep at 0 % per `REQUIREMENTS.md` FR-7.
+- **FEM**: auto-detect GC1109 vs KCT8103L via GPIO2, adapting Meshtastic's `LoRaFEMInterface` sequences; no user board-revision setting needed (`TRACKER_FEM` in `config/tracker_local.h` can force it).
+- **Tests/UX**: shallow host tests via bash script; `.vscode/tasks.json` task set; semver via `version.txt`.
+
+## 2. Environment and toolchain (verified locally)
+
+- PlatformIO Core 6.2.1 in `$HOME/.venvs/pioarduino/bin/pio` (Python 3.14) is the working build CLI; `~/.local/bin/pio` is an older Core 6.2.0 on Python 3.15 rejected by the pioarduino builder. Installed platforms: official `espressif32` 6.13.0 and pioarduino `espressif32` 55.03.312. VS Code tasks prepend `~/.venvs/pioarduino/bin` to PATH.
+- Pin `platform = https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip`; it uses the already-installed `framework-espidf` 3.50505.0 (ESP-IDF 5.5.5) and `toolchain-xtensa-esp-elf` 14.2.0. Fallback: `platform = espressif32` (6.13.0, installs IDF 5.5.3).
+- pioarduino's ESP-IDF builder installs `idf-component-manager ~= 2.4.11`, so `idf_component.yml` managed components work (verified by builds of `espressif/ble_ota`).
+- VS Code (codium, `/usr/bin/codium`) has PlatformIO IDE 3.3.7 and pioarduino IDE 1.4.10 extensions; no ESP-IDF extension, no `idf.py` on PATH.
+- No Heltec V4 board in PlatformIO → custom `boards/heltec_v4.json`. PlatformIO ESP-IDF layout: root `CMakeLists.txt`, main component in `src/` with `src/CMakeLists.txt` and `src/idf_component.yml`, local components in `components/`, managed downloads in `managed_components/` (gitignore).
+
+## 3. Reuse inventory and custom gaps
+
+| Need | Reused | Custom gap |
+|---|---|---|
+| Build/flash/monitor | PlatformIO `framework = espidf`, pioarduino platform, VS Code PlatformIO extension, `size` target | `platformio.ini`, board JSON, `partitions.csv`, `sdkconfig.defaults`, `.vscode/tasks.json`, `version.txt` |
+| LoRa SX1262 TX | **RadioLib 8.0.0** (MIT), vendored in `components/RadioLib/` with bounded SX126x BUSY waits (`PATCHES.md`), native `EspHal`; same library Meshtastic 2.7.26 uses (`SX126xInterface.cpp`) | `radio.cpp` (~100 lines): `EspHal(sck=9, miso=11, mosi=10, SPI2_HOST)`, `Module(NSS=8, DIO1=14, RST=12, BUSY=13)`, `SX1262`, FEM detect/control, TX/sleep, C wrapper; `fem_power.c` ports the 2.7.26 GC1109/KCT8103L TX gain tables |
+| GNSS | **minmea** (vendored, WTFPL) for GGA/RMC; ESP-IDF UART driver; L76K power pins | `gnss.c` (~150 lines): UART1 9600 TX38/RX39, reset/standby/power sequencing, both power strategies, fix struct, timeouts; `gnss_parse.c` pure NMEA state/fix acceptance (host-tested) |
+| Protobuf payloads | **nanopb 0.4.9.x** + Meshtastic 2.7.26 generated files (mesh, channel, config, device_ui, module_config, portnums, telemetry, xmodem — transitive set) | Fill structs + `pb_encode` (~40 lines) |
+| Channel encryption | **mbedTLS** `mbedtls_aes_crypt_ctr` (ESP-IDF); Meshtastic `CTRCommon::setCounterSize(4)` is a big-endian 32-bit counter in bytes 12–15, matching mbedTLS AES-CTR for < 2^32 blocks | ~60 lines: PSK expansion, channel hash, nonce, AES-CTR |
+| Packet framing | no reusable library | `mesh_format.c` (~90 lines pure C): 16-byte header, packet-ID seed/increment, channel hash, PSK expansion, nonce; host-testable |
+| Battery / charger | ESP-IDF `esp_adc` oneshot + curve-fitting calibration; OCV table from variant | `battery.c` + `battery_math.c` (~100 lines): 15-sample average × 16.44, OCV %, charging latch |
+| Wake/sleep | ESP-IDF deep sleep, `RTC_DATA_ATTR`, timer wakeup, `gpio_hold_en`/`gpio_deep_sleep_hold_en` | `schedule.c` (~90 lines pure C): interval, movement distance, low-battery state machine; `main.c` orchestration |
+| BLE OTA | **`espressif/ble_ota` ~0.1.18** (Apache-2.0) + `esp_ota` + bootloader rollback | `ota.c` (~150 lines): cold-boot gate, bounded writer task adapted from Espressif example, timeouts, teardown, confirm |
+| Config | Single gitignored header compiled in (`config/tracker_local.h`, template `config/tracker_local.example.h`); NVS stays for IDF/BLE internals | `config.c` (~150 lines): fill struct from compiled macros, validate ranges, parse PSK hex, no secrets in logs |
+
+Managed dependency (`src/idf_component.yml`): `espressif/ble_ota` (`~0.1.18`, resolved 0.1.18; pulls `esp_encrypted_img` 2.7.2, `esp_secure_cert_mgr` 2.9.4, `cmake_utilities` 0.5.3 automatically). NimBLE config: `CONFIG_BT_ENABLED=y`, `CONFIG_BT_NIMBLE_ENABLED=y`, `CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=8192`, `CONFIG_OTA_WITHOUT_SECURITY=y`. `CONFIG_FREERTOS_HZ=1000` is required by RadioLib's ESP-IDF HAL. The ble_ota component in NimBLE mode references a non-static global `SemaphoreHandle_t notify_sem` that `ota.c` must define and create.
+
+Vendored components (resolved):
+- `components/nanopb/` — nanopb 0.4.9.3 sources `pb.h`, `pb_common.c/.h`, `pb_encode.c/.h`, `pb_decode.c/.h` (zlib).
+- `components/meshtastic_proto/` — generated `.pb.h/.pb.cpp` from `meshtastic/firmware` tag `v2.7.26.54e0d8d`, `src/mesh/generated/meshtastic/`: mesh, channel, config, device_ui, module_config, atak, portnums, telemetry, xmodem (GPL-3.0; license retained). `mesh.pb.h` pulls the transitive set and `module_config.pb.h` pulls `atak.pb.h`.
+- `components/minmea/` — minmea.c/h at kosma/minmea commit `c43c9e7c5ed788122a9d8a5445679e1594f8a030` (WTFPL), with `minmea_timegm.c` and a one-line call patch because ESP-IDF newlib lacks `timegm()`.
+- `components/RadioLib/` — RadioLib 8.0.0 (MIT, upstream commit `72be77dafe64ed10d8ade01b59744f684accf21c`, `src/` + `CMakeLists.txt` + `license.txt`), locally patched to bound the two unbounded SX126x BUSY-pin waits to 1000 ms (`RADIOLIB_ERR_SPI_CMD_TIMEOUT`); see `RadioLib/PATCHES.md`.
+
+## 4. Project layout
+
+```
+CMakeLists.txt              # ESP-IDF project (include IDF project.cmake)
+platformio.ini              # env:heltec_v4 (pioarduino platform URL, espidf, board, monitor)
+version.txt                 # semver, e.g. 0.1.0
+partitions.csv              # nvs 0x9000/0x5000, otadata 0xe000/0x2000, ota_0 0x10000/0x640000, ota_1 0x650000/0x640000
+sdkconfig.defaults          # FREERTOS_HZ=1000, 16MB flash, custom partitions, NimBLE, OTA w/o security, rollback
+boards/heltec_v4.json       # ESP32-S3, 16 MB flash, derived from esp32-s3-devkitc-1
+src/CMakeLists.txt
+src/idf_component.yml       # ble_ota managed dependency
+config/tracker_local.example.h  # repo template (placeholders)
+config/tracker_local.h          # gitignored local config: tunables + channel/PSK + identity
+src/main.c
+src/config.c/.h
+src/state.c/.h              # RTC_DATA_ATTR state (version 2)
+src/battery.c/.h
+src/battery_math.c/.h       # pure
+src/schedule.c/.h           # pure
+src/gnss.c/.h
+src/gnss_parse.c/.h         # pure NMEA parser/fix acceptance
+src/radio.cpp/.h            # RadioLib/C++ + C wrapper
+src/fem_power.c/.h          # pure FEM TX power conversion
+src/mesh_format.c/.h        # pure
+src/mesh_payload.c/.h       # pure nanopb payload encoders
+src/mesh_frame.c/.h         # pure frame builder + CTR callback
+src/mesh_tx.c/.h
+src/ota.c/.h
+components/nanopb/  components/meshtastic_proto/  components/minmea/  components/RadioLib/
+test/host/test.sh  test/host/test_*.c  test/host/stubs/  (8 suites)
+.vscode/tasks.json
+.gitignore                  # .pio, managed_components, sdkconfig.*, config/tracker_local.h
+```
+
+## 5. Modules, interfaces, data flow
+
+### state.h — RTC-retained state (`RTC_DATA_ATTR`)
+Magic + version (current 2), `charging_latched`, last transmitted position (`valid`, lat_e7, lon_e7), uptime accumulator in seconds (add planned sleep interval on sleep; wall clock resets on wake), NodeInfo last-sent uptime, `packet_id`, low-battery confirmation count, `gnss_powered_off` (set when a cycle drives VGNSS off so the next fix uses the cold timeout; cleared after `gnss_init`).
+Validation on any boot: bad magic/version → defaults (`charging=false`, no position, count=0, uptime=0, `gnss_powered_off=false`). On non-deep-sleep resets always reseed `packet_id = nonzero(esp_random())` and reset low-battery count; on deep-sleep wake keep `packet_id` counter.
+
+### config.c/.h — configuration
+- Struct holds all FR-10 tunables: compiled from `config/tracker_local.h` defaults + FR-7 (low_batt_mv 11890, confirm_count 3, confirm_delay_s 60), OTA window 300 s / progress timeout 60 s, GNSS timeouts 60/90 s, GNSS strategy (standby / power-down), LoRa params (freq, bandwidth, SF, CR, sync word, preamble, TX power), hop limit (default 3), `lora_region` label (default `EU_868`, non-empty, explicit RF params drive the radio), intervals, `nodeinfo_heartbeat_s` (default 86400), movement threshold, charging thresholds, node number, names, channel name + PSK.
+- `config_load()` fills the struct from the compiled macros in `config/tracker_local.h` (no NVS read/write, no schema version). Missing/invalid channel/PSK/node identity → invalid config: no TX; cold-boot BLE window still allowed; timer wake still sleeps.
+- PSK parsing accepts hex (2/32/64 digits) or Meshtastic base64 (padded; 1/16/32 bytes); never log PSK. Invalid PSK → invalid config. `config/tracker_local.h` is gitignored and never committed; `config/tracker_local.example.h` is the tracked placeholder template.
+
+### battery.c / battery_math.c
+- `esp_adc` oneshot, ADC1_CH5, 2.5 dB, curve-fitting calibration, 15 samples averaged, ×16.44 → battery mV.
+- Pure: `battery_percent_ocv(mv)` with the 11-point table (≥12650→100, ≤11890→0, 10 % linear segments using the Meshtastic 2.7.26 full-interpolation-then-truncate formula, e.g. 12240→50, 12145→36); `charging_update(latched, mv)` (>13.2 V enter, <13.0 V exit).
+- ADC failure: return error; no fabricated voltage/percent; skip telemetry; latch unchanged; interval decision uses unchanged latch.
+
+### gnss.c/.h
+- UART1 9600 8N1, ESP TX 38 → GPS, ESP RX 39 ← GPS. Reset GPIO42: low >100 ms then high (verify against Meshtastic L76K code). VGNSS GPIO34 active low (on); standby GPIO40: high = wake/active, low = allow standby. PPS unused.
+- Strategies: **standby** (default): keep VGNSS on; on wake drive GPIO40 high, parse NMEA until valid fix or timeout (60 s hot / 90 s cold first fix), then GPIO40 low and hold GPIO34/40 through sleep with `gpio_hold_en` + `gpio_deep_sleep_hold_en` (release holds on wake). **power-down**: VGNSS high before sleep, cold start each wake with the 90 s timeout.
+- minmea parses GGA/RMC (accept GP/GN/GL/GB talkers): valid fix requires GGA quality > 0 and RMC status A; lat/lon in 1e-7°, altitude, satellites, HDOP/PDOP/VDOP, UTC date/time → epoch seconds, location source GNSS. Reject zero/ invalid coordinates.
+- `gnss_fix_t {bool valid; int32_t lat_e7, lon_e7; int32_t alt_m; uint32_t epoch; uint8_t sats; uint16_t hdop_centi, pdop_centi, vdop_centi; ...}`.
+
+### schedule.c/.h (pure)
+- `moved = distance_m(lat1, lon1, lat2, lon2) > threshold_m` (default 100 m; equirectangular/haversine, double okay on host and target).
+- Interval: 300 s if charging or moved, else 900 s; no valid fix → moved = false.
+- Low-battery state machine: `count` consecutive low samples (`mv < cutoff`, cutoff 11890). Low sample: `count++`; if `count <= confirm_count` → CONFIRM (skip GNSS/TX, sleep `confirm_delay_s`=60 s); if `count > confirm_count` (initial + 3 low re-checks) → PERMANENT. Any sample `mv >= cutoff` → `count = 0`, NONE (that wake proceeds as a normal cycle). State count stored in RTC.
+- Movement reference: only update `last_pos` after a valid fix and successful radio TX; TX failure leaves reference unchanged.
+
+### mesh_format.c/.h (pure)
+- `mesh_build_header(...)`: 16 bytes LE: `to=0xFFFFFFFF`, `from=node_num`, `id=packet_id`, `flags = hop_limit | (want_ack<<3) | (via_mqtt<<4) | (hop_start<<5)` (want_ack=0, via_mqtt=0, hop_start=hop_limit), `channel=hash`, `next_hop=0`, `relay_node=node_num & 0xFF`.
+- Packet IDs: nonzero random base from `esp_random()` at each non-deep-sleep boot; increment per packet; skip 0 on wrap (`0xFFFFFFFF → 1`). Never reuse across resets.
+- `mesh_expand_psk`: follow 2.7.26 `Channels.cpp::getKey`: 1-byte alias → default key with last byte += alias−1; 16-byte key = AES-128; 32-byte key = AES-256; nonstandard lengths padded as upstream; verify against source and golden vectors.
+- Channel hash = XOR(channel name bytes) XOR XOR(key bytes).
+- Nonce: bytes 0–3 packet id LE, 4–7 zero, 8–11 from LE, 12–15 zero (4-byte big-endian counter block starting at 0).
+
+### mesh_tx.c/.h
+- nanopb encode: `Data{portnum, payload}` wrapping serialized `Position` / `Telemetry` / `NodeInfo`; portnums 3 / 67 / 4.
+- Position: `latitude_i`, `longitude_i`, `altitude`, `location_source = GNSS/LOC_INTERNAL per 2.7.26`, `timestamp` and `time` = fix epoch seconds, `sats_in_view`, `HDOP`/`PDOP` (1/100 units), `precision_bits` if derivable; set nanopb `has_*` flags. Telemetry: `DeviceMetrics{battery_level, voltage}` (voltage in V, e.g. 12.34f), `Telemetry.time` = GPS epoch if available (else omit/has_time=false). NodeInfo: `num`, `user{id="!xxxxxxxx", long_name, short_name, hw_model=110}` (no public key).
+- `mesh_frame.c` (pure, host-tested) builds the 16-byte header + AES-CTR ciphertext through a CTR callback; `mesh_tx.c` supplies mbedTLS AES-CTR and calls `radio_tx()`. Host golden test encrypts a 40-byte payload with OpenSSL EVP (covers second and third CTR blocks).
+- NodeInfo sent on cold boot and every `cfg->nodeinfo_heartbeat_s` (default 86400 s) using RTC uptime accumulator.
+- No extra telemetry after ADC failure; no invalid position; skip TX if config invalid.
+
+### radio.cpp/.h
+- RadioLib `EspHal(sck=9, miso=11, mosi=10, SPI2_HOST)`; `Module(&hal, 8, 14, 12, 13)`; `SX1262`. Init: `begin(freq, bw_khz, sf, cr, sync_word, tx_power, preamble_len, tcxo=1.8, useRegulatorLDO=false)`, `setDio2AsRfSwitch(true)`, `explicitHeader()`, `setCRC(2)`, `setCurrentLimit(140)` (verify API names at build). Match the receiving node's LoRa params.
+- FEM: detect GC1109 vs KCT8103L via GPIO2 (adapt Meshtastic `LoRaFEMInterface.cpp` detection and TX/sleep sequences; VFEM GPIO7, CSD GPIO2, GC1109 CPS GPIO46 / KCT8103L CTX GPIO5; DIO2 handles path switching). Verify VEXT (GPIO36, active-low OLED/antenna boost) is off during normal operation and not required for TX; fallback enable during TX only if measured/needed. Leave FEM/LoRa powered down between cycles (`radio.sleep()`), GPIOs safe for deep sleep.
+- TX power: `tx_power_dbm` is the requested output at the FEM antenna port (default 27 dBm, validated −9..27 dBm, matching the EU_868 limit); `fem_power_convert()` applies Meshtastic 2.7.26 `LoRaFEMInterface::powerConversion()` gain tables (GC1109: 27 dBm → 18 dBm chip; KCT8103L: 27 → 16 dBm; at 20 dBm: 9 / 7 dBm; clamp −9 dBm).
+- RadioLib's two unbounded SX126x BUSY loops (`SX126x_config.cpp` calibration, `SX126x.cpp` launchMode TX ramp) are bounded to 1000 ms in vendored `components/RadioLib` (`RADIOLIB_ERR_SPI_CMD_TIMEOUT`), so a stuck SX1262 returns an error instead of hanging the cycle.
+- C wrapper for `radio_init()`, `radio_tx(buf, len)` (bounded; returns error), `radio_sleep()`.
+
+### ota.c/.h
+- Enabled only when `esp_reset_reason()` ∈ {`ESP_RST_POWERON`, `ESP_RST_EXT`}; all other resets never touch BLE.
+- Cold-boot window 300 s: init BT controller (release classic BT, controller init + BLE enable per Espressif example), `esp_ble_ota_recv_fw_data_callback()` + `esp_ble_ota_host_init()`; callback copies bytes into ring buffer (non-blocking/bounded); writer task uses finite ring-buffer receive waits and `esp_ota_begin`/`esp_ota_write`/`esp_ota_end`/`esp_ota_set_boot_partition`/`esp_restart()` (adapted from `examples/bluetooth/ble_ota/main/app_main.c`, Apache-2.0 attribution).
+- Bounded: 60 s no-progress timeout (configurable) → `esp_ota_abort()`, clear writer/ring state. Shutdown (`ota_shutdown_bounded()`, called at window expiry and by main before any sleep): writer gets 5 s to exit and abort; NimBLE stop + deinit run in a 6 KiB helper task with a 10 s bound; on timeout/failure `ota_fatal_restart()` resets the chip (unconfirmed image rolls back; reset reason is not POWERON/EXT) instead of sleeping with BLE/a write active or deiniting a live host task. `main` starts the window only after the low-battery decision and only for a normal cold-boot cycle.
+- Boot self-check: if `esp_ota_get_state_partition()` is `ESP_OTA_IMG_PENDING_VERIFY`, after the first complete normal cycle call `esp_ota_mark_app_valid_cancel_rollback()`; otherwise it stays pending and the bootloader rolls back.
+- NVS untouched; no `nvs_flash_erase()`.
+- Verify real API names for NimBLE stop/deinit on IDF 5.5.5 at implementation.
+
+### main.c — orchestration
+1. Init NVS (for ESP-IDF/BLE internals only; no erase), load compiled config from `config/tracker_local.h`, init state, TWDT (120 s, `trigger_panic = true`, both idle cores masked, `app_main` subscribed).
+2. Determine reset cause / boot type; seed packet ID + reset low-batt count on non-deep-sleep resets.
+3. Battery sample + charging latch → low-battery state machine. Only when `cold_boot && normal_cycle` (after the decision) start the BLE OTA window (invalid config still opens it on cold boot; low-battery CONFIRM/PERMANENT never opens it).
+4. Wake cycle: `CONFIRM`: set `gnss_powered_off`, power off GNSS/FEM/radio, sleep 60 s; `PERMANENT`: `ota_shutdown_bounded()`, power off GNSS/FEM/radio/BLE, `esp_deep_sleep_start()` with no timer source; `NONE`: GNSS fix (cold timeout when cold boot, power-down strategy, or `gnss_powered_off`; clear flag after init) → radiolib init/TX:
+   - if valid fix: send Position; on TX success update `last_pos` in RTC; compute moved;
+   - send Telemetry (unless ADC failed); NodeInfo if due (heartbeat `cfg->nodeinfo_heartbeat_s`);
+   - update uptime and NodeInfo timer.
+5. If pending OTA image: confirm after this cycle.
+6. GNSS to standby/off, radio sleep, hold pins; if OTA window still active wait for window expiry (bounded by 300 s, feeding TWDT) then `ota_shutdown_bounded()`; compute interval (300 s if charging or moved else 900 s; if no fix only charging) and `esp_sleep_enable_timer_wakeup(interval * 1e6)` then `esp_deep_sleep_start()`.
+
+Boot/reset matrix:
+
+| Cause | BLE window | Normal cycle | Pending OTA confirm |
+|---|---|---|---|
+| `ESP_RST_POWERON`, `ESP_RST_EXT` | yes, 300 s | yes | yes, after first successful cycle |
+| `ESP_RST_DEEPSLEEP` (timer) | no | yes | yes |
+| `ESP_RST_SW` (OTA restart) | no | yes | yes |
+| `ESP_RST_TASK_WDT`, `PANIC`, `INT_WDT`, `WDT`, brownout | no | yes (after peripheral init) | yes |
+
+## 6. Error handling
+- All waits bounded (NMEA fix timeout, RadioLib BUSY waits 1 s and TX timeout, OTA progress timeout, writer stop 5 s, NimBLE teardown 10 s, window timer); TWDT 120 s with panic reset covers `app_main`, OTA writer and idle tasks (fed in GNSS/OTA loops and between TX); a watchdog reset is not POWERON/EXT so no BLE window; every timer wake reaches deep sleep on error paths.
+- GNSS failure → no position, telemetry still sent, interval decided by charging only.
+- ADC failure → no telemetry, latch unchanged, no fake values.
+- Radio init/TX failure → skip TX, do not update movement reference/NodeInfo sent flag; still sleep on computed interval.
+- Invalid/missing config → no TX; cold boot still opens BLE window; timer wake sleeps (default interval or charging latch? use default interval).
+- OTA abort/teardown as in `ota.c`; NVS never erased. RTC state validation on boot.
+
+## 7. Security, privacy, licensing
+- PSK only in gitignored `config/tracker_local.h`; compiled into the app image (approved); never in logs or committed files. `config/tracker_local.example.h` holds no secrets.
+- BLE OTA unauthenticated by design; physical reset access gates the 300 s window; only POWERON/EXT resets open it.
+- No public MQTT; private channel only.
+- Vendored Meshtastic protobuf code is GPL-3.0; project effectively GPL-3.0 if distributed. nanopb zlib, RadioLib MIT, minmea WTFPL, ble_ota Apache-2.0.
+
+## 8. Compatibility, migration, first flash
+- On-air contract: Meshtastic 2.7.26 (16-byte header, channel hash, AES-CTR nonce, protobufs, pos/telemetry/nodeinfo portnums, no signing/AEAD). Meshtastic 2.7.26 receivers accept unsigned packets. Future 2.8 Strict signing would reject (out of scope, recorded risk).
+- HA: keep a stable node number/long name for entity continuity.
+- First flash overwrites the current Meshtastic-fork firmware (different bootloader/partitions/app): back up current Meshtastic config first (channel name/PSK, region/preset/LoRa params, node number/names). Fill `config/tracker_local.h`, then full chip erase (`esptool erase_flash`) + flash bootloader/partition/app (or `firmware.factory.bin`); boot once. The `nvs` partition stays in the table for ESP-IDF/BLE internal data.
+- Later updates via BLE OTA (`.bin` from PlatformIO build) or USB flashing; the new image carries its own compiled-in configuration and NVS is untouched.
+- Reconfiguring: edit `config/tracker_local.h`, rebuild, and flash or OTA. No NVS erase, reset sequence or menuconfig.
+- No valid config (e.g. PSK empty or node number 0) → no TX; only cold-boot BLE OTA window.
+
+## 9. VS Code tasks (`.vscode/tasks.json`, U0)
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Tracker: Build", "type": "shell", "command": "pio run -e heltec_v4",
+      "group": { "kind": "build", "isDefault": true }, "problemMatcher": [] },
+    { "label": "Tracker: Upload", "type": "shell", "command": "pio run -e heltec_v4 -t upload", "problemMatcher": [] },
+    { "label": "Tracker: Monitor", "type": "shell", "command": "pio device monitor -e heltec_v4",
+      "isBackground": true, "problemMatcher": [] },
+    { "label": "Tracker: Upload + Monitor", "dependsOrder": "sequence",
+      "dependsOn": ["Tracker: Upload", "Tracker: Monitor"], "problemMatcher": [] },
+    { "label": "Tracker: Host tests", "type": "shell", "command": "bash test/host/test.sh",
+      "group": { "kind": "test", "isDefault": true }, "problemMatcher": [] },
+    { "label": "Tracker: Size", "type": "shell", "command": "pio run -e heltec_v4 -t size", "problemMatcher": [] }
+  ]
+}
+```
+
+## 10. Ordered implementation units
+
+- **U0 Scaffold**: `platformio.ini` (pioarduino URL pinned, `framework = espidf`, board `heltec_v4`, monitor 115200), `boards/heltec_v4.json`, `partitions.csv`, `sdkconfig.defaults` (`CONFIG_FREERTOS_HZ=1000`, 16 MB, custom partitions, NimBLE, `CONFIG_OTA_WITHOUT_SECURITY=y`, bootloader rollback), `version.txt` (`0.1.0`), root `CMakeLists.txt`, `src/CMakeLists.txt`, `src/idf_component.yml`, `.gitignore`, `.vscode/tasks.json`, `test/host/test.sh` + placeholder test. *Done*: `pio run -e heltec_v4` builds empty app; `bash test/host/test.sh` runs; `esp_app_get_description()->version` shows 0.1.0 (verify).
+- **U1 Config/state**: `config/tracker_local.h` (template `config/tracker_local.example.h`), `src/config.c/.h`, `src/state.h`; compiled config load/validation (no NVS tracker config), RTC state; all defaults incl. FR-7/FR-8. *Done*: builds; defaults match `REQUIREMENTS.md`.
+- **U2 Pure logic + host tests**: `battery_math.c`, `fem_power.c`, `schedule.c`, `mesh_format.c`, `mesh_frame.c`, `gnss_parse.c`, plus config validation/PSK hex+base64 tests. *Done*: 8 host suites pass (`test/host/test.sh`).
+- **U3 GNSS**: `components/minmea`, `src/gnss.c/.h`. *Done*: on device valid fix in timeout, hot fix, standby & power-down strategies exercised, pins held across deep sleep.
+- **U4 Radio + TX**: `components/nanopb`, `components/meshtastic_proto`, `src/radio.cpp/.h`, `src/mesh_tx.c/.h`. *Done*: receiving node gets Position + DeviceMetrics on the private channel; captured header/protobufs match 2.7.26 incl. relay_node/id; HA shows tracker + voltage.
+- **U5 Wake cycle**: `src/battery.c/.h` + `src/main.c` orchestration (battery, low-batt, TX, interval, sleep, reset-reason dispatch, OTA window concurrency hook). *Done*: timer wakes end-to-end; 900/300 cadence; low-batt confirmation/permanent; no-valid-config safe.
+- **U6 OTA**: `src/ota.c/.h` (ble_ota dep). *Done*: cold-boot window advertises; official ESP BLE OTA Android app flashes a `.bin`; timer/SW/WDT resets don't advertise; interruption aborts within timeout and sleeps; rollback works; NVS untouched.
+- **U7 Verification/docs**: `README.md` (build, config files, flash, first migration, OTA), bench measurements recorded, final check against `REQUIREMENTS.md`.
+
+## 11. Tests and verification (shallow)
+
+Host (`bash test/host/test.sh`, plus `.vscode` task):
+- OCV percent: 12650→100, 12240→50, 12145→36 (variant formula), 11890→0, endpoints/clamping, non-integer interior values.
+- Charging latch hysteresis and edge thresholds; interval decision (900/300, charging, moved, exact threshold).
+- FEM TX power conversion: 20 dBm → 9 / 7 dBm and 27 dBm → 18 / 16 dBm for GC1109 / KCT8103L, intermediate/max values, −9 dBm clamp.
+- Move distance (~100 m) and boundary.
+- Low-battery state machine: initial + 3 rechecks skip; recovery cancels; permanent transition; threshold edge.
+- Config: validation matrix for every field (channel/PSK/node identity, radio ranges, timers, thresholds, enums), PSK parsing (hex 2/32/64 digits or padded base64 1/16/32 bytes, bad input). Compiled config file values come from `config/tracker_local.h`; host tests do not assert user-edited values.
+- Channel hash, PSK expansion (1/16/32 bytes), nonce, 16-byte header golden bytes incl. relay_node = node & 0xFF and flags.
+- Packet ID: random seed nonzero, increment, wrap skips 0.
+- GNSS parser: GGA/GSA/RMC acceptance, talkers, GSA HDOP fallback, bad checksum/quality/status/date rejection, (0,0) pair rejection and recovery.
+- Known-ciphertext encrypted frame (mesh_frame + OpenSSL EVP): 40-byte payload (3 CTR blocks), header/nonce/hash/AES-128 and AES-256 checks, failure paths.
+- nanopb golden bytes for Position/Telemetry/NodeInfo with all `has_*` flags, negative coordinates, epoch time, HDOP/PDOP scaling.
+
+Verification commands:
+```bash
+pio run -e heltec_v4
+bash test/host/test.sh
+pio run -e heltec_v4 -t size
+pio run -e heltec_v4 -t upload
+pio device monitor -e heltec_v4
+```
+Hardware/bench acceptance (manual, per `REQUIREMENTS.md` §7): reset matrix; OTA success/interruption/rollback with the new image's compiled config and NVS untouched; on-air reception and captured frame; charging latch at 13.2/13.0 V; low-battery permanent sleep (plus reset recovery); GNSS strategies; deep-sleep and ≥24 h current measurements; multi-day soak.
+
+## 12. Verification status and gaps
+
+Automated checks passed locally (2026-12-27; details in `VERIFICATION.md`): 8 host suites (`bash test/host/test.sh`) and `pio run -e heltec_v4` (firmware.bin ~672 KB, Flash 10.2 %, RAM 7.2 %). No hardware/serial port was available.
+
+Still unverified (needs hardware/on-air):
+- Official ESP BLE OTA Android/iOS app interoperability, GAP name `nimble-ble-ota`, stall/disconnect/rollback and NVS-untouched behavior, and fault-injection of stuck BUSY/NimBLE teardown/blocked flash write.
+- Hardware: reset-button reset-reason mapping, FEM auto-detect + VEXT/TX power (conducted output), L76K power sequencing/standby current/hot-fix timing/90 s recovery, GPIO hold across deep sleep, ADC accuracy, 13.2/13.0 V latch, low-battery permanent sleep/reset recovery, watchdog reset matrix, all NFR-1 currents and soak.
+- Receiver inputs (channel name/PSK, LoRa params, tracker node number/names) are configured in `config/tracker_local.h`; on-air reception/HA updates unverified; Meshtastic 2.8 Strict signing future risk.
+
+Changes made after initial verification (both re-built and re-tested: 8 host suites + firmware
+build passed):
+- Configuration moved from Kconfig+NVS to a compiled config header at user request: settings and
+  channel PSK live in gitignored `config/tracker_local.h` (template `config/tracker_local.example.h`);
+  `src/config.c/.h` simplified (no NVS tracker data/schema), `src/Kconfig.projbuild` and the
+  Menuconfig VS Code task removed, NVS partition retained only for ESP-IDF/BLE internals, host
+  config tests updated (validation matrix + PSK hex).
+- Post-review fixes (2026-12-27 code review): FEM TX power conversion (#1), bounded RadioLib BUSY
+  loops (#2), bounded OTA writer/NimBLE teardown with reset fallback (#3), no OTA window on
+  low-battery path + shutdown before permanent sleep (#4), TWDT panic + task subscriptions/feeds
+  (#5), cold timeout after VGNSS power-off (#6), `lora_region`/`nodeinfo_heartbeat_s` config knobs
+  (#7), exact OCV interpolation (#8), config/GNSS/frame/FEM host tests (#9).
+
+## 13. References / evidence
+- Hardware reference: Meshtastic `heltec_v4_12v` / `heltec_v4` board variants (battery divider 1.51 MΩ/100 kΩ, ~7.8 µA, clamp diodes).
+- Meshtastic firmware tag `v2.7.26.54e0d8d`: `src/mesh/RadioInterface.h` (16-byte header), `CryptoEngine.cpp`/`CryptoEngine.h` (initNonce: packet id u64 at 0, from u32 at 8; CTR counter size 4), `Channels.cpp` (hash/PSK), `Router.cpp`/`FloodingRouter.cpp` (relay_node = last byte of node num; generatePacketId random), `SX126xInterface.cpp` (RadioLib usage), `NodeDB.cpp`, `PositionModule.cpp`, `src/platform/esp32/main-esp32.cpp` (deep sleep without timer for DELAY_FOREVER), `Power.cpp`/`PowerFSM.cpp`/`sleep.cpp` (low-battery behavior). Local fork `.pio/libdeps/heltec_v4_12v/Crypto/CTR.cpp` (`setCounterSize(4)`: big-endian increment in last 4 bytes).
+- Generated protobufs: `meshtastic/firmware` tag `v2.7.26.54e0d8d` `src/mesh/generated/meshtastic/` (nanopb 0.4.9.1); meshtastic/protobufs GPL-3.0.
+- RadioLib 8.0.0: `jgromes/RadioLib` (MIT), `idf_component.yml`, `CMakeLists.txt`, `src/hal/ESP-IDF/EspHal.{h,cpp}`, `examples/NonArduino/ESP-IDF` (CONFIG_FREERTOS_HZ=1000).
+- `espressif/ble_ota` 0.1.18 (`esp-iot-solution/components/bluetooth/ble_profiles/esp/ble_ota`, Apache-2.0), example `examples/bluetooth/ble_ota/main/app_main.c`; official apps `EspressifApps/esp-ble-ota-android`, `esp-ble-ota-ios`.
+- minmea: `github.com/kosma/minmea` (WTFPL).
+- Installed framework: `~/.platformio/packages/framework-espidf` (5.5.5); pioarduino platform source `~/.platformio/platforms/espressif32@src-dabc7c9195e5e9fb575450207338ba15` (builder `espidf.py`, `component_manager.py`).
+- Plan assessment 2026-12-27: blocking findings B1–B6 integrated into `REQUIREMENTS.md` and this design (reset-reason gate, OTA progress timeout, low_batt_mv 11890, NVS add-only migration, packet-ID seeding, relay_node byte).

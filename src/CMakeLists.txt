@@ -1,0 +1,35 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "config.c"
+        "state.c"
+        "battery.c"
+        "battery_math.c"
+        "schedule.c"
+        "gnss.c"
+        "gnss_parse.c"
+        "radio.cpp"
+        "fem_power.c"
+        "mesh_format.c"
+        "mesh_payload.c"
+        "mesh_frame.c"
+        "mesh_tx.c"
+        "ota.c"
+    INCLUDE_DIRS "." "../config"
+    REQUIRES
+        esp_app_format
+        esp_driver_gpio
+        esp_driver_uart
+        esp_adc
+        esp_timer
+        esp_hw_support
+        nvs_flash
+        mbedtls
+        bt
+        app_update
+        RadioLib
+        ble_ota
+        nanopb
+        meshtastic_proto
+        minmea
+)

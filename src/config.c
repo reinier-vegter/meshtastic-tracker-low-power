@@ -1,0 +1,312 @@
+#include "config.h"
+#include "tracker_local.h"
+#include "esp_log.h"
+#include "string.h"
+
+static const char *TAG = "config";
+
+static void copy_str(char *dst, size_t cap, const char *src)
+{
+    if (!src || cap == 0) {
+        return;
+    }
+    const size_t len = strlen(src);
+    if (len >= cap) {
+        dst[0] = '\0'; /* too long: leave config invalid */
+        return;
+    }
+    memcpy(dst, src, len + 1);
+}
+
+static tracker_gnss_strategy_t map_gnss_strategy(const char *s)
+{
+    if (strcmp(s, "standby") == 0) {
+        return TRACKER_GNSS_STANDBY;
+    }
+    if (strcmp(s, "power_down") == 0) {
+        return TRACKER_GNSS_POWER_DOWN;
+    }
+    return (tracker_gnss_strategy_t)0xFF;
+}
+
+static tracker_fem_t map_fem(const char *s)
+{
+    if (strcmp(s, "auto") == 0) {
+        return TRACKER_FEM_AUTO;
+    }
+    if (strcmp(s, "gc1109") == 0) {
+        return TRACKER_FEM_GC1109;
+    }
+    if (strcmp(s, "kct8103l") == 0) {
+        return TRACKER_FEM_KCT8103L;
+    }
+    return (tracker_fem_t)0xFF;
+}
+
+esp_err_t config_load(tracker_config_t *cfg)
+{
+    if (!cfg) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    memset(cfg, 0, sizeof(*cfg));
+
+    copy_str(cfg->channel_name, sizeof(cfg->channel_name), TRACKER_CHANNEL_NAME);
+    esp_err_t psk_err = config_parse_psk(TRACKER_CHANNEL_PSK, cfg->psk, &cfg->psk_len);
+
+    cfg->freq_hz = (uint32_t)((uint64_t)(TRACKER_FREQ_KHZ) * 1000ULL);
+    cfg->bw_khz = (float)(TRACKER_BW_KHZ);
+    cfg->sf = (uint8_t)(TRACKER_SF);
+    cfg->cr = (uint8_t)(TRACKER_CR);
+    cfg->sync_word = (uint8_t)(TRACKER_SYNC_WORD);
+    cfg->preamble_len = (uint16_t)(TRACKER_PREAMBLE);
+    cfg->tx_power_dbm = (int8_t)(TRACKER_TX_POWER_DBM);
+    cfg->hop_limit = (uint8_t)(TRACKER_HOP_LIMIT);
+    copy_str(cfg->lora_region, sizeof(cfg->lora_region), TRACKER_LORA_REGION);
+
+    cfg->node_num = (uint32_t)(TRACKER_NODE_NUM);
+    copy_str(cfg->long_name, sizeof(cfg->long_name), TRACKER_LONG_NAME);
+    copy_str(cfg->short_name, sizeof(cfg->short_name), TRACKER_SHORT_NAME);
+
+    cfg->interval_default_s = (uint32_t)(TRACKER_INTERVAL_DEFAULT_S);
+    cfg->interval_fast_s = (uint32_t)(TRACKER_INTERVAL_FAST_S);
+    cfg->move_threshold_m = (uint32_t)(TRACKER_MOVE_THRESHOLD_M);
+    cfg->nodeinfo_heartbeat_s = (uint32_t)(TRACKER_NODEINFO_HEARTBEAT_S);
+
+    cfg->charging_enter_mv = (uint16_t)(TRACKER_CHARGING_ENTER_MV);
+    cfg->charging_exit_mv = (uint16_t)(TRACKER_CHARGING_EXIT_MV);
+
+    cfg->low_batt_mv = (uint16_t)(TRACKER_LOW_BATT_MV);
+    cfg->low_batt_confirm_count = (uint8_t)(TRACKER_LOW_BATT_CONFIRM_COUNT);
+    cfg->low_batt_confirm_delay_s = (uint16_t)(TRACKER_LOW_BATT_CONFIRM_DELAY_S);
+
+    cfg->ota_window_s = (uint16_t)(TRACKER_OTA_WINDOW_S);
+    cfg->ota_progress_timeout_s = (uint16_t)(TRACKER_OTA_PROGRESS_TIMEOUT_S);
+
+    cfg->gnss_timeout_s = (uint16_t)(TRACKER_GNSS_TIMEOUT_S);
+    cfg->gnss_cold_timeout_s = (uint16_t)(TRACKER_GNSS_COLD_TIMEOUT_S);
+    cfg->gnss_strategy = map_gnss_strategy(TRACKER_GNSS_STRATEGY);
+    cfg->fem = map_fem(TRACKER_FEM);
+
+    if (psk_err != ESP_OK) {
+        ESP_LOGE(TAG, "invalid TRACKER_CHANNEL_PSK (expected hex 2/32/64 digits or base64 1/16/32 bytes)");
+        return psk_err;
+    }
+    ESP_LOGI(TAG, "configuration loaded from compiled config");
+    return ESP_OK;
+}
+
+static bool valid_str(const char *s, size_t buf_size)
+{
+    if (s == NULL || buf_size == 0) {
+        return false;
+    }
+    size_t len = 0;
+    while (len < buf_size && s[len] != '\0') {
+        len++;
+    }
+    return len > 0 && len < buf_size;
+}
+
+bool config_is_valid(const tracker_config_t *cfg)
+{
+    if (!cfg) {
+        return false;
+    }
+
+    if (!valid_str(cfg->channel_name, sizeof(cfg->channel_name))) {
+        return false;
+    }
+    if (cfg->psk_len != 1 && cfg->psk_len != 16 && cfg->psk_len != 32) {
+        return false;
+    }
+    if (cfg->node_num == 0) {
+        return false;
+    }
+    if (!valid_str(cfg->long_name, sizeof(cfg->long_name)) ||
+        !valid_str(cfg->short_name, sizeof(cfg->short_name))) {
+        return false;
+    }
+
+    if (cfg->freq_hz < 137000000u || cfg->freq_hz > 1020000000u) {
+        return false;
+    }
+    if (!(cfg->bw_khz > 0.0f)) {
+        return false;
+    }
+    if (cfg->sf < 5 || cfg->sf > 12) {
+        return false;
+    }
+    if (cfg->cr < 5 || cfg->cr > 8) {
+        return false;
+    }
+    /* sync_word is uint8_t, inherently within 0..255. */
+    if (cfg->preamble_len < 1) {
+        return false;
+    }
+    if (cfg->tx_power_dbm < -9 || cfg->tx_power_dbm > 27) {
+        return false;
+    }
+    if (cfg->hop_limit < 1 || cfg->hop_limit > 7) {
+        return false;
+    }
+    if (!valid_str(cfg->lora_region, sizeof(cfg->lora_region))) {
+        return false;
+    }
+
+    if (cfg->interval_default_s == 0 || cfg->interval_fast_s == 0 ||
+        cfg->interval_fast_s > cfg->interval_default_s) {
+        return false;
+    }
+    if (cfg->move_threshold_m == 0) {
+        return false;
+    }
+    if (cfg->nodeinfo_heartbeat_s == 0) {
+        return false;
+    }
+
+    if (cfg->charging_exit_mv >= cfg->charging_enter_mv) {
+        return false;
+    }
+    if (cfg->low_batt_mv >= cfg->charging_exit_mv) {
+        return false;
+    }
+    if (cfg->low_batt_confirm_count > 10) {
+        return false;
+    }
+    if (cfg->low_batt_confirm_delay_s == 0) {
+        return false;
+    }
+    if (cfg->ota_window_s == 0 || cfg->ota_progress_timeout_s == 0) {
+        return false;
+    }
+    if (cfg->gnss_timeout_s == 0 || cfg->gnss_cold_timeout_s == 0) {
+        return false;
+    }
+    if (cfg->gnss_strategy != TRACKER_GNSS_STANDBY &&
+        cfg->gnss_strategy != TRACKER_GNSS_POWER_DOWN) {
+        return false;
+    }
+    if (cfg->fem != TRACKER_FEM_AUTO && cfg->fem != TRACKER_FEM_GC1109 &&
+        cfg->fem != TRACKER_FEM_KCT8103L) {
+        return false;
+    }
+
+    return true;
+}
+
+static int hex_nibble(char c)
+{
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+static int b64_value(char c)
+{
+    if (c >= 'A' && c <= 'Z') {
+        return c - 'A';
+    }
+    if (c >= 'a' && c <= 'z') {
+        return c - 'a' + 26;
+    }
+    if (c >= '0' && c <= '9') {
+        return c - '0' + 52;
+    }
+    if (c == '+' || c == '-') {
+        return 62;
+    }
+    if (c == '/' || c == '_') {
+        return 63;
+    }
+    return -1;
+}
+
+esp_err_t config_parse_psk(const char *text, uint8_t out[TRACKER_PSK_MAX_LEN], uint8_t *out_len)
+{
+    if (!text || !out || !out_len) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    *out_len = 0;
+
+    const size_t text_len = strlen(text);
+    if (text_len == 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    /* Hex form: 2, 32 or 64 hex digits (1, 16 or 32 bytes). */
+    if (text_len == 2 || text_len == 32 || text_len == 64) {
+        bool all_hex = true;
+        for (size_t i = 0; i < text_len; i++) {
+            if (hex_nibble(text[i]) < 0) {
+                all_hex = false;
+                break;
+            }
+        }
+        if (all_hex) {
+            uint8_t buf[TRACKER_PSK_MAX_LEN];
+            const size_t nbytes = text_len / 2;
+            for (size_t i = 0; i < nbytes; i++) {
+                buf[i] = (uint8_t)((hex_nibble(text[2 * i]) << 4) |
+                                   hex_nibble(text[2 * i + 1]));
+            }
+            memcpy(out, buf, nbytes);
+            *out_len = (uint8_t)nbytes;
+            return ESP_OK;
+        }
+    }
+
+    /* Base64 form as shown by Meshtastic (standard alphabet, padded, optional
+     * URL-safe alphabet); decoded length must be 1, 16 or 32 bytes. */
+    if (text_len > 44 || (text_len % 4) != 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    size_t effective = text_len;
+    size_t pad = 0;
+    while (effective > 0 && text[effective - 1] == '=' && pad < 2) {
+        effective--;
+        pad++;
+    }
+    if (effective == 0) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if ((pad == 1 && (effective % 4) != 3) || (pad == 2 && (effective % 4) != 2)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    uint8_t buf[40]; /* max 33 bytes from 44 base64 chars */
+    size_t nbytes = 0;
+    for (size_t i = 0; i < effective; i += 4) {
+        const size_t chunk = (effective - i) < 4 ? (effective - i) : 4;
+        int v[4] = {0, 0, 0, 0};
+        for (size_t j = 0; j < chunk; j++) {
+            v[j] = b64_value(text[i + j]);
+            if (v[j] < 0) {
+                return ESP_ERR_INVALID_ARG;
+            }
+        }
+        if (nbytes + 3 > sizeof(buf)) {
+            return ESP_ERR_INVALID_ARG;
+        }
+        buf[nbytes++] = (uint8_t)((v[0] << 2) | (v[1] >> 4));
+        if (chunk > 2) {
+            buf[nbytes++] = (uint8_t)(((v[1] & 0x0f) << 4) | (v[2] >> 2));
+        }
+        if (chunk > 3) {
+            buf[nbytes++] = (uint8_t)(((v[2] & 0x03) << 6) | v[3]);
+        }
+    }
+
+    if (nbytes != 1 && nbytes != 16 && nbytes != 32) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    memcpy(out, buf, nbytes);
+    *out_len = (uint8_t)nbytes;
+    return ESP_OK;
+}
