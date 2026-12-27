@@ -35,9 +35,21 @@ static void make_valid(tracker_config_t *cfg)
     cfg->interval_fast_s = 300;
     cfg->move_threshold_m = 100;
     cfg->nodeinfo_heartbeat_s = 86400;
-    cfg->charging_enter_mv = 13200;
-    cfg->charging_exit_mv = 13000;
-    cfg->low_batt_mv = 11890;
+    cfg->battery_enabled = true;
+    cfg->battery_gpio = 1;
+    cfg->battery_adc_channel = 0;
+    cfg->battery_ctrl_gpio = 37;
+    cfg->battery_ctrl_active_high = true;
+    cfg->battery_adc_atten_db = 2.5f;
+    cfg->battery_adc_multiplier = 5.1205f;
+    cfg->ocv_points = 11;
+    static const uint16_t lipo_ocv[11] = {
+        4190, 4050, 3990, 3890, 3800, 3720, 3630, 3530, 3420, 3300, 3100,
+    };
+    memcpy(cfg->ocv_mv, lipo_ocv, sizeof(lipo_ocv));
+    cfg->charging_enter_mv = 4200;
+    cfg->charging_exit_mv = 4100;
+    cfg->low_batt_mv = 3100;
     cfg->low_batt_confirm_count = 3;
     cfg->low_batt_confirm_delay_s = 60;
     cfg->ota_window_s = 300;
@@ -88,8 +100,16 @@ static int test_invalid_config(void)
     EXPECT_INVALID(bad.interval_fast_s = 901);
     EXPECT_INVALID(bad.move_threshold_m = 0);
     EXPECT_INVALID(bad.nodeinfo_heartbeat_s = 0);
-    EXPECT_INVALID(bad.charging_exit_mv = 13200);
-    EXPECT_INVALID(bad.low_batt_mv = 13000);
+    EXPECT_INVALID(bad.battery_gpio = 49);
+    EXPECT_INVALID(bad.battery_adc_channel = 10);
+    EXPECT_INVALID(bad.battery_ctrl_gpio = -2);
+    EXPECT_INVALID(bad.battery_ctrl_gpio = 49);
+    EXPECT_INVALID(bad.battery_adc_atten_db = 3.0f);
+    EXPECT_INVALID(bad.battery_adc_multiplier = 0.0f);
+    EXPECT_INVALID(bad.ocv_points = 1);
+    EXPECT_INVALID(bad.ocv_mv[3] = bad.ocv_mv[2]);
+    EXPECT_INVALID(bad.charging_exit_mv = 4200);
+    EXPECT_INVALID(bad.low_batt_mv = 4100);
     EXPECT_INVALID(bad.low_batt_confirm_count = 11);
     EXPECT_INVALID(bad.low_batt_confirm_delay_s = 0);
     EXPECT_INVALID(bad.ota_window_s = 0);
@@ -98,6 +118,16 @@ static int test_invalid_config(void)
     EXPECT_INVALID(bad.gnss_cold_timeout_s = 0);
     EXPECT_INVALID(bad.gnss_strategy = (tracker_gnss_strategy_t)2);
     EXPECT_INVALID(bad.fem = (tracker_fem_t)3);
+
+    /* Battery disabled: battery fields are not validated. */
+    tracker_config_t no_batt = base;
+    no_batt.battery_enabled = false;
+    no_batt.battery_gpio = 99;
+    no_batt.battery_adc_channel = 99;
+    no_batt.battery_ctrl_gpio = -99;
+    no_batt.ocv_points = 0;
+    no_batt.charging_exit_mv = 0;
+    CHECK(config_is_valid(&no_batt));
     return 0;
 }
 

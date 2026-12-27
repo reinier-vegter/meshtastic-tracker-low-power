@@ -19,9 +19,10 @@ Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app tr
 
 ### Host test coverage
 
-- `test_battery.c`: exact 11 OCV points (12650→100 … 11890→0), clamping, Meshtastic 2.7.26 full
-  interpolation then truncate (e.g. 12240→50, 12145→36, non-integer neighbours 12169→39, 12239→49,
-  11959→9), charging latch hysteresis and strict threshold edges.
+- `test_battery.c`: exact 11 OCV points for the default Li-ion table (4190→100 … 3100→0) and the
+  12 V lead-acid override (12650→100 … 11890→0), clamping, Meshtastic 2.7.26 full interpolation
+  then truncate (e.g. 12240→50, 12145→36, non-integer neighbours 12169→39, 12239→49, 11959→9),
+  invalid table arguments, charging latch hysteresis and strict threshold edges.
 - `test_fem_power.c`: Meshtastic 2.7.26 Heltec V4 gain tables: 20 dBm → 9 dBm GC1109 / 7 dBm
   KCT8103L, 27 dBm → 18/16 dBm, table edges (22 dBm → 11/9, 14 → 3/1, 10 → −1, 8 → −5), −9 dBm
   clamp, unknown FEM passthrough.
@@ -31,9 +32,10 @@ Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app tr
   saturation.
 - `test_config.c` (stubs `esp_err.h`/`esp_log.h`, `-Iconfig`): valid base config accepted;
   invalid-config matrix (channel, PSK lengths, node, names, frequency, bandwidth, SF/CR, preamble,
-  TX power, hop, region, intervals, heartbeat, charging/low-battery thresholds, confirm count/delay,
-  OTA/GNSS timeouts, enums); PSK parse accepts hex (2/32/64 digits) and padded base64
-  (1/16/32 bytes) and rejects bad lengths/characters/padding/NULL.
+  TX power, hop, region, intervals, heartbeat, battery GPIO/ADC channel/control pin/attenuation/
+  multiplier/OCV table, charging/low-battery thresholds, confirm count/delay, OTA/GNSS timeouts,
+  enums; battery-disabled config bypasses battery validation; PSK parse accepts hex (2/32/64
+  digits) and padded base64 (1/16/32 bytes) and rejects bad lengths/characters/padding/NULL.
   Values come from `config/tracker_local.h`, so tests do not assert user-edited values.
 - `test_mesh_format.c`: golden 16-byte header (flags 0x63 for hop 3, 0xE7 for hop 7, relay_node
   = from & 0xFF, next_hop 0), nonce bytes, channel hash for `LongFast` with alias 1 and 16-byte key,
@@ -58,9 +60,9 @@ Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app tr
 | FR-2 GNSS L76K | `src/gnss.c/.h`, `gnss_parse.c/.h`, minmea; UART1 9600 TX38/RX39, GPIO34/40/42; standby + power-down; recovery after VGNSS power-off uses cold timeout (`gnss_powered_off` RTC flag) | Host parser tests PASS; build PASS | Fix timing/hot start, 60–90 s recovery fix, pin hold across deep sleep, standby current, no-fix path |
 | FR-3 Position uplink | `src/mesh_format.c`, `mesh_frame.c`, `mesh_payload.c`, `mesh_tx.c`; 16-byte header, AES-CTR, Data/Position protobuf | Host golden format/frame/payload tests PASS; build PASS | Receiving node decrypts/accepts Position on the channel; HA device tracker update; conducted TX power |
 | FR-4 Telemetry/NodeInfo | `src/mesh_payload.c` DeviceMetrics + NodeInfo hw_model 110; `main.c` per-wake telemetry, cold-boot + configurable heartbeat (`nodeinfo_heartbeat_s`, default 86400 s) via RTC uptime | Host decode/golden + config tests PASS; build PASS | HA battery entities + node identity continuity |
-| FR-5 battery/charging latch | `src/battery.c` ADC1_CH5 2.5 dB curve-fit, 15-sample avg ×16.44; `battery_math.c` variant-exact OCV interpolation + latch 13.2/13.0 V | Host math tests PASS; build PASS | Real ADC readings/divider calibration, latch at bench 13.2/13.0 V |
+| FR-5 battery/charging latch | `src/battery.c` configurable GPIO/channel/control pin/attenuation/multiplier, 15-sample avg, curve-fit calibration; defaults Meshtastic Heltec V4 Li-ion (GPIO1/ADC1_CH0, GPIO37 enable, ×5.1205, OCV 4190..3100); 12 V override in template comments; `TRACKER_BATTERY_ENABLE 0` disables; `battery_math.c` configurable OCV interpolation + latch | Host battery/config tests PASS | Real ADC readings on both configs, divider calibration, latch thresholds |
 | FR-6 wake interval/movement | `src/schedule.c` + `main.c`; 300 s charging/moved, else 900 s; reference updated only after Position TX success | Host tests PASS; build PASS | Cadence with real GNSS and charging |
-| FR-7 permanent low-battery sleep | `src/schedule.c` + `main.c`; 11890 mV cutoff, 4 low samples (initial + 3×60 s), any recovery cancels; permanent sleep with no timer, GNSS VGNSS high, FEM off, radio sleep, BLE off; OTA window not started for low-battery paths and `ota_shutdown_bounded()` before permanent sleep | Host state-machine tests PASS; build PASS | Bench voltage sweep, confirmation timing, permanent sleep current, reset recovery |
+| FR-7 permanent low-battery sleep | `src/schedule.c` + `main.c`; configurable cutoff (default 3100 mV Li-ion; 12 V override 11890 mV), 4 low samples (initial + 3×60 s), any recovery cancels; disabled when battery sensing is off; permanent sleep with no timer, GNSS VGNSS high, FEM off, radio sleep, BLE off; OTA window not started for low-battery paths and `ota_shutdown_bounded()` before permanent sleep | Host state-machine tests PASS | Bench voltage sweep, confirmation timing, permanent sleep current, reset recovery |
 | FR-8 cold-boot BLE OTA window | `src/ota.c/.h` + `main.c`; gate only `ESP_RST_POWERON`/`ESP_RST_EXT`; 300 s window concurrent with normal cold-boot cycle (started only on `normal_cycle`); 60 s progress abort; writer exit bound 5 s; NimBLE stop/deinit in helper task bound 10 s; failure → bounded reset (never sleep with BLE/writer active); TWDT 120 s panic feeds loops | Build PASS | Reset matrix on hardware, official ESP BLE OTA app upload, interrupted transfer/stall/blocked-write behavior, timer wake BLE off |
 | FR-9 OTA safety | Two OTA partitions + rollback in `sdkconfig.defaults`; `ota_confirm_if_pending()` after cycle; new image carries compiled config; no NVS erase in code | Build PASS; code inspection | Actual rollback/unconfirmed image, NVS untouched across OTA |
 | FR-10 config files | `config/tracker_local.h` (gitignored, compiled in; template `config/tracker_local.example.h`) holds all settings including PSK; `src/config.c` loads/validates at boot, no NVS tracker config; PSK never logged/committed; `lora_region` label and `nodeinfo_heartbeat_s` present | Host config tests PASS; build PASS | Rebuild/reflash/OTA reconfigure on target, real PSK load, no-TX invalid config path |

@@ -10,6 +10,7 @@
 #define TRACKER_LONG_NAME_MAX 40
 #define TRACKER_SHORT_NAME_MAX 5
 #define TRACKER_LORA_REGION_MAX 16
+#define TRACKER_OCV_POINTS_MAX 16
 
 typedef enum {
     TRACKER_FEM_AUTO = 0,
@@ -45,6 +46,16 @@ typedef struct {
     uint32_t interval_fast_s;
     uint32_t move_threshold_m;
     uint32_t nodeinfo_heartbeat_s;
+
+    bool battery_enabled;
+    uint8_t battery_gpio;
+    uint8_t battery_adc_channel;
+    int8_t battery_ctrl_gpio;
+    bool battery_ctrl_active_high;
+    float battery_adc_atten_db;
+    float battery_adc_multiplier;
+    uint8_t ocv_points;
+    uint16_t ocv_mv[TRACKER_OCV_POINTS_MAX];
 
     uint16_t charging_enter_mv;
     uint16_t charging_exit_mv;

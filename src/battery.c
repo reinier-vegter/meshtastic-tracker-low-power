@@ -1,27 +1,64 @@
 #include "battery.h"
 #include "battery_math.h"
 #include <string.h>
+#include "driver/gpio.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #define BATTERY_ADC_UNIT ADC_UNIT_1
-#define BATTERY_ADC_CHANNEL ADC_CHANNEL_5 /* GPIO6, external 12 V divider */
-#define BATTERY_ADC_ATTEN ADC_ATTEN_DB_2_5
 #define BATTERY_SAMPLES 15
-#define BATTERY_ADC_MULTIPLIER 16.44f
 
 static const char *TAG = "battery";
 
 static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_cali;
 static bool s_ready;
+static int s_ctrl_gpio = -1;
+static bool s_ctrl_active_high;
 
-void battery_init(void)
+static void battery_divider_power(bool on)
 {
-    if (s_ready) {
+    if (s_ctrl_gpio >= 0) {
+        gpio_set_level((gpio_num_t)s_ctrl_gpio, (on == s_ctrl_active_high) ? 1 : 0);
+    }
+}
+
+static adc_atten_t atten_from_db(float db)
+{
+    if (db == 0.0f) {
+        return ADC_ATTEN_DB_0;
+    }
+    if (db == 2.5f) {
+        return ADC_ATTEN_DB_2_5;
+    }
+    if (db == 6.0f) {
+        return ADC_ATTEN_DB_6;
+    }
+    return ADC_ATTEN_DB_12;
+}
+
+void battery_init(const tracker_config_t *cfg)
+{
+    if (s_ready || cfg == NULL || !cfg->battery_enabled) {
         return;
+    }
+
+    if (cfg->battery_ctrl_gpio >= 0) {
+        s_ctrl_gpio = cfg->battery_ctrl_gpio;
+        s_ctrl_active_high = cfg->battery_ctrl_active_high;
+        const gpio_config_t io_cfg = {
+            .pin_bit_mask = 1ULL << s_ctrl_gpio,
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        gpio_config(&io_cfg);
+        battery_divider_power(false);
     }
 
     adc_oneshot_unit_init_cfg_t unit_cfg = {
@@ -34,10 +71,10 @@ void battery_init(void)
     }
 
     adc_oneshot_chan_cfg_t chan_cfg = {
-        .atten = BATTERY_ADC_ATTEN,
+        .atten = atten_from_db(cfg->battery_adc_atten_db),
         .bitwidth = ADC_BITWIDTH_DEFAULT,
     };
-    err = adc_oneshot_config_channel(s_adc, BATTERY_ADC_CHANNEL, &chan_cfg);
+    err = adc_oneshot_config_channel(s_adc, (adc_channel_t)cfg->battery_adc_channel, &chan_cfg);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ADC channel config failed: %s", esp_err_to_name(err));
         adc_oneshot_del_unit(s_adc);
@@ -47,8 +84,8 @@ void battery_init(void)
 
     adc_cali_curve_fitting_config_t cali_cfg = {
         .unit_id = BATTERY_ADC_UNIT,
-        .chan = BATTERY_ADC_CHANNEL,
-        .atten = BATTERY_ADC_ATTEN,
+        .chan = (adc_channel_t)cfg->battery_adc_channel,
+        .atten = atten_from_db(cfg->battery_adc_atten_db),
         .bitwidth = ADC_BITWIDTH_DEFAULT,
     };
     err = adc_cali_create_scheme_curve_fitting(&cali_cfg, &s_cali);
@@ -62,39 +99,53 @@ void battery_init(void)
     s_ready = true;
 }
 
-esp_err_t battery_measure(tracker_battery_t *out)
+esp_err_t battery_measure(const tracker_config_t *cfg, tracker_battery_t *out)
 {
-    if (!out) {
+    if (!cfg || !out) {
         return ESP_ERR_INVALID_ARG;
     }
     memset(out, 0, sizeof(*out));
+    if (!cfg->battery_enabled) {
+        return ESP_ERR_INVALID_STATE;
+    }
     if (!s_ready) {
         return ESP_ERR_INVALID_STATE;
     }
 
+    battery_divider_power(true);
+    vTaskDelay(pdMS_TO_TICKS(10));
+
     uint32_t sum_mv = 0;
+    esp_err_t err = ESP_OK;
     for (int i = 0; i < BATTERY_SAMPLES; i++) {
         int raw = 0;
-        esp_err_t err = adc_oneshot_read(s_adc, BATTERY_ADC_CHANNEL, &raw);
+        err = adc_oneshot_read(s_adc, (adc_channel_t)cfg->battery_adc_channel, &raw);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "ADC read failed: %s", esp_err_to_name(err));
-            return err;
+            break;
         }
         int pin_mv = 0;
         err = adc_cali_raw_to_voltage(s_cali, raw, &pin_mv);
         if (err != ESP_OK || pin_mv < 0) {
             ESP_LOGE(TAG, "ADC calibration failed: %s", esp_err_to_name(err));
-            return err != ESP_OK ? err : ESP_ERR_INVALID_RESPONSE;
+            if (err == ESP_OK) {
+                err = ESP_ERR_INVALID_RESPONSE;
+            }
+            break;
         }
         sum_mv += (uint32_t)pin_mv;
     }
+    battery_divider_power(false);
+    if (err != ESP_OK) {
+        return err;
+    }
 
-    float mv = ((float)sum_mv / (float)BATTERY_SAMPLES) * BATTERY_ADC_MULTIPLIER;
+    float mv = ((float)sum_mv / (float)BATTERY_SAMPLES) * cfg->battery_adc_multiplier;
     if (mv > (float)UINT16_MAX) {
         mv = (float)UINT16_MAX;
     }
     out->mv = (uint16_t)(mv + 0.5f);
-    out->percent = battery_percent_ocv(out->mv);
+    out->percent = battery_percent_ocv(out->mv, cfg->ocv_mv, cfg->ocv_points);
     out->valid = true;
     return ESP_OK;
 }

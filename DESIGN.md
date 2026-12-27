@@ -1,7 +1,7 @@
 # Low-power Meshtastic GPS tracker firmware — Implementation design
 
 Status: approved for implementation (2026-12-27); requirements in `REQUIREMENTS.md` (updated with the FR-7/FR-8 corrections and decisions below).
-Target: Heltec WiFi LoRa 32 V4 (ESP32-S3, SX1262 + FEM, 16 MB flash, L76K GNSS), battery on GPIO6 as in the Meshtastic `heltec_v4_12v` variant.
+Target: Heltec WiFi LoRa 32 V4 (ESP32-S3, SX1262 + FEM, 16 MB flash, L76K GNSS), battery sensing configurable (default Meshtastic Heltec V4 lithium setup on GPIO1/ADC1_CH0; 12 V lead-acid divider override on GPIO6/ADC1_CH5).
 
 ## 1. Approach and recorded decisions
 
@@ -35,7 +35,7 @@ Decisions (user-approved):
 | Protobuf payloads | **nanopb 0.4.9.x** + Meshtastic 2.7.26 generated files (mesh, channel, config, device_ui, module_config, portnums, telemetry, xmodem — transitive set) | Fill structs + `pb_encode` (~40 lines) |
 | Channel encryption | **mbedTLS** `mbedtls_aes_crypt_ctr` (ESP-IDF); Meshtastic `CTRCommon::setCounterSize(4)` is a big-endian 32-bit counter in bytes 12–15, matching mbedTLS AES-CTR for < 2^32 blocks | ~60 lines: PSK expansion, channel hash, nonce, AES-CTR |
 | Packet framing | no reusable library | `mesh_format.c` (~90 lines pure C): 16-byte header, packet-ID seed/increment, channel hash, PSK expansion, nonce; host-testable |
-| Battery / charger | ESP-IDF `esp_adc` oneshot + curve-fitting calibration; OCV table from variant | `battery.c` + `battery_math.c` (~100 lines): 15-sample average × 16.44, OCV %, charging latch |
+| Battery / charger | ESP-IDF `esp_adc` oneshot + curve-fitting calibration; Meshtastic Heltec V4 lithium defaults, 12 V divider override | `battery.c` + `battery_math.c`: configurable pin/channel/control GPIO, 15-sample average × multiplier, configurable OCV table, charging latch, disable toggle |
 | Wake/sleep | ESP-IDF deep sleep, `RTC_DATA_ATTR`, timer wakeup, `gpio_hold_en`/`gpio_deep_sleep_hold_en` | `schedule.c` (~90 lines pure C): interval, movement distance, low-battery state machine; `main.c` orchestration |
 | BLE OTA | **`espressif/ble_ota` ~0.1.18** (Apache-2.0) + `esp_ota` + bootloader rollback | `ota.c` (~150 lines): cold-boot gate, bounded writer task adapted from Espressif example, timeouts, teardown, confirm |
 | Config | Single gitignored header compiled in (`config/tracker_local.h`, template `config/tracker_local.example.h`); NVS stays for IDF/BLE internals | `config.c` (~150 lines): fill struct from compiled macros, validate ranges, parse PSK hex, no secrets in logs |
@@ -89,13 +89,14 @@ Magic + version (current 2), `charging_latched`, last transmitted position (`val
 Validation on any boot: bad magic/version → defaults (`charging=false`, no position, count=0, uptime=0, `gnss_powered_off=false`). On non-deep-sleep resets always reseed `packet_id = nonzero(esp_random())` and reset low-battery count; on deep-sleep wake keep `packet_id` counter.
 
 ### config.c/.h — configuration
-- Struct holds all FR-10 tunables: compiled from `config/tracker_local.h` defaults + FR-7 (low_batt_mv 11890, confirm_count 3, confirm_delay_s 60), OTA window 300 s / progress timeout 60 s, GNSS timeouts 60/90 s, GNSS strategy (standby / power-down), LoRa params (freq, bandwidth, SF, CR, sync word, preamble, TX power), hop limit (default 3), `lora_region` label (default `EU_868`, non-empty, explicit RF params drive the radio), intervals, `nodeinfo_heartbeat_s` (default 86400), movement threshold, charging thresholds, node number, names, channel name + PSK.
+- Struct holds all FR-10 tunables: compiled from `config/tracker_local.h` defaults + FR-7 (confirm_count 3, confirm_delay_s 60), battery config (`battery_enabled`, GPIO, ADC channel, control GPIO/active level, attenuation, multiplier, OCV point count/table), OTA window 300 s / progress timeout 60 s, GNSS timeouts 60/90 s, GNSS strategy (standby / power-down), LoRa params (freq, bandwidth, SF, CR, sync word, preamble, TX power), hop limit (default 3), `lora_region` label (default `EU_868`, non-empty, explicit RF params drive the radio), intervals, `nodeinfo_heartbeat_s` (default 86400), movement threshold, charging/low-battery thresholds, node number, names, channel name + PSK.
 - `config_load()` fills the struct from the compiled macros in `config/tracker_local.h` (no NVS read/write, no schema version). Missing/invalid channel/PSK/node identity → invalid config: no TX; cold-boot BLE window still allowed; timer wake still sleeps.
 - PSK parsing accepts hex (2/32/64 digits) or Meshtastic base64 (padded; 1/16/32 bytes); never log PSK. Invalid PSK → invalid config. `config/tracker_local.h` is gitignored and never committed; `config/tracker_local.example.h` is the tracked placeholder template.
 
 ### battery.c / battery_math.c
-- `esp_adc` oneshot, ADC1_CH5, 2.5 dB, curve-fitting calibration, 15 samples averaged, ×16.44 → battery mV.
-- Pure: `battery_percent_ocv(mv)` with the 11-point table (≥12650→100, ≤11890→0, 10 % linear segments using the Meshtastic 2.7.26 full-interpolation-then-truncate formula, e.g. 12240→50, 12145→36); `charging_update(latched, mv)` (>13.2 V enter, <13.0 V exit).
+- `esp_adc` oneshot using the configured ADC channel/attenuation, optional divider-enable GPIO (default GPIO37 active high, driven only while sampling), curve-fitting calibration, 15 samples averaged, ×configured multiplier → battery mV. Defaults match Meshtastic Heltec V4: GPIO1/ADC1_CH0, 2.5 dB, multiplier 5.1205, Li-ion OCV 4190..3100 mV.
+- `TRACKER_BATTERY_ENABLE 0`: skip init/measurement, charging latch and low-battery protection; interval depends only on movement. On the 12 V override, control GPIO is `-1` (external divider always connected), multiplier 16.44, OCV 12650..11890 mV, thresholds 13.2/13.0/11.89 V.
+- Pure: `battery_percent_ocv(mv, ocv, points)` with the configured descending OCV table (100 % at first point, 0 % at last, linear segments using the Meshtastic 2.7.26 full-interpolation-then-truncate formula); `charging_latch_update(latched, mv, enter, exit)` configurable hysteresis.
 - ADC failure: return error; no fabricated voltage/percent; skip telemetry; latch unchanged; interval decision uses unchanged latch.
 
 ### gnss.c/.h
@@ -107,7 +108,7 @@ Validation on any boot: bad magic/version → defaults (`charging=false`, no pos
 ### schedule.c/.h (pure)
 - `moved = distance_m(lat1, lon1, lat2, lon2) > threshold_m` (default 100 m; equirectangular/haversine, double okay on host and target).
 - Interval: 300 s if charging or moved, else 900 s; no valid fix → moved = false.
-- Low-battery state machine: `count` consecutive low samples (`mv < cutoff`, cutoff 11890). Low sample: `count++`; if `count <= confirm_count` → CONFIRM (skip GNSS/TX, sleep `confirm_delay_s`=60 s); if `count > confirm_count` (initial + 3 low re-checks) → PERMANENT. Any sample `mv >= cutoff` → `count = 0`, NONE (that wake proceeds as a normal cycle). State count stored in RTC.
+- Low-battery state machine: `count` consecutive low samples (`mv < cutoff`, default 3100 mV Li-ion; 12 V override 11890 mV). Low sample: `count++`; if `count <= confirm_count` → CONFIRM (skip GNSS/TX, sleep `confirm_delay_s`=60 s); if `count > confirm_count` (initial + 3 low re-checks) → PERMANENT. Any sample `mv >= cutoff` → `count = 0`, NONE (that wake proceeds as a normal cycle). State count stored in RTC. Battery disabled skips this state machine.
 - Movement reference: only update `last_pos` after a valid fix and successful radio TX; TX failure leaves reference unchanged.
 
 ### mesh_format.c/.h (pure)
@@ -215,7 +216,7 @@ Boot/reset matrix:
 ## 11. Tests and verification (shallow)
 
 Host (`bash test/host/test.sh`, plus `.vscode` task):
-- OCV percent: 12650→100, 12240→50, 12145→36 (variant formula), 11890→0, endpoints/clamping, non-integer interior values.
+- OCV percent: default Li-ion table (4190→100 … 3100→0) and 12 V lead-acid override (12650→100, 12240→50, 12145→36, 11890→0), endpoints/clamping, non-integer interior values, invalid table arguments.
 - Charging latch hysteresis and edge thresholds; interval decision (900/300, charging, moved, exact threshold).
 - FEM TX power conversion: 20 dBm → 9 / 7 dBm and 27 dBm → 18 / 16 dBm for GC1109 / KCT8103L, intermediate/max values, −9 dBm clamp.
 - Move distance (~100 m) and boundary.
@@ -260,7 +261,7 @@ build passed):
   (#7), exact OCV interpolation (#8), config/GNSS/frame/FEM host tests (#9).
 
 ## 13. References / evidence
-- Hardware reference: Meshtastic `heltec_v4_12v` / `heltec_v4` board variants (battery divider 1.51 MΩ/100 kΩ, ~7.8 µA, clamp diodes).
+- Hardware reference: Meshtastic `heltec_v4` variant (battery GPIO1/ADC1_CH0, ADC_CTRL GPIO37, multiplier 4.9×1.045, Li-ion OCV) and `diy/heltec_v4_12v` override (1.51 MΩ/100 kΩ divider, ~7.8 µA, clamp diodes; see `docs/hardware/12v-sense.md`).
 - Meshtastic firmware tag `v2.7.26.54e0d8d`: `src/mesh/RadioInterface.h` (16-byte header), `CryptoEngine.cpp`/`CryptoEngine.h` (initNonce: packet id u64 at 0, from u32 at 8; CTR counter size 4), `Channels.cpp` (hash/PSK), `Router.cpp`/`FloodingRouter.cpp` (relay_node = last byte of node num; generatePacketId random), `SX126xInterface.cpp` (RadioLib usage), `NodeDB.cpp`, `PositionModule.cpp`, `src/platform/esp32/main-esp32.cpp` (deep sleep without timer for DELAY_FOREVER), `Power.cpp`/`PowerFSM.cpp`/`sleep.cpp` (low-battery behavior). Local fork `.pio/libdeps/heltec_v4_12v/Crypto/CTR.cpp` (`setCounterSize(4)`: big-endian increment in last 4 bytes).
 - Generated protobufs: `meshtastic/firmware` tag `v2.7.26.54e0d8d` `src/mesh/generated/meshtastic/` (nanopb 0.4.9.1); meshtastic/protobufs GPL-3.0.
 - RadioLib 8.0.0: `jgromes/RadioLib` (MIT), `idf_component.yml`, `CMakeLists.txt`, `src/hal/ESP-IDF/EspHal.{h,cpp}`, `examples/NonArduino/ESP-IDF` (CONFIG_FREERTOS_HZ=1000).

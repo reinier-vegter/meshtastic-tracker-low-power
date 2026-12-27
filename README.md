@@ -10,8 +10,13 @@ Specification: [`REQUIREMENTS.md`](REQUIREMENTS.md). Design and verification gap
 ## Hardware assumptions
 
 - Heltec WiFi LoRa 32 V4 (16 MB flash), powered from a 5 V supply.
-- Battery sense on GPIO6 (ADC1_CH5, 2.5 dB attenuation, curve-fit calibration, multiplier 16.44,
-  11-point OCV table 12650 mV = 100 % down to 11890 mV = 0 %); 55 Ah lead-acid bank.
+- Battery sense defaults to Meshtastic's Heltec V4 lithium setup: GPIO1 / ADC1_CH0, divider enable
+  GPIO37 (active high, driven only while sampling), 2.5 dB attenuation, curve-fit calibration,
+  multiplier 5.1205 (`4.9 * 1.045`), 11-point Li-ion OCV table 4190 mV = 100 % down to 3100 mV =
+  0 %. Set `TRACKER_BATTERY_ENABLE` to 0 for a board without a battery (skips measurement,
+  telemetry and low-battery protection). All battery pins and voltage levels live in
+  `config/tracker_local.h`; the 12 V lead-acid divider override is kept as a commented block in
+  `config/tracker_local.example.h` and documented below.
 - GNSS L76K UART1 9600: ESP TX GPIO38, ESP RX GPIO39; VGNSS GPIO34 (active low), standby/wake GPIO40,
   reset GPIO42; strategies `standby` (hot start, default; L76K WAKEUP low = standby, ~20 µA
   datasheet) or `power-down` (VGNSS off, cold start). The Heltec V4 GNSS kit uses this same L76K
@@ -51,9 +56,11 @@ The 12 V battery is measured with a passive 16.1:1 divider feeding GPIO6 (ADC1_C
 | MCU | Heltec WiFi LoRa 32 V4 OLED | 3.3 V logic |
 
 Battery+ → F1 → R1a + R1b → GPIO6, with R2 (and C1, D2–D6) from GPIO6 to GND. Battery−, charger,
-sense circuit and Heltec share one GND. The firmware multiplier is `16.44` (calibrated; nominal
-ratio 16.1) in `src/battery.c`. No TVS or reverse-polarity protection is included — see the
-hardware notes before installing.
+sense circuit and Heltec share one GND. This is an override of the default LiPo battery config:
+use the commented 12 V battery block in `config/tracker_local.example.h` (GPIO6 / ADC1_CH5,
+`TRACKER_BATTERY_CTRL_GPIO -1`, multiplier `16.44`, lead-acid OCV 12650..11890 mV, thresholds
+13200/13000/11890 mV). No TVS or reverse-polarity protection is included — see the hardware notes
+before installing.
 
 ## Build
 
@@ -81,8 +88,9 @@ and no tracker configuration in NVS.
 - **`config/tracker_local.h`** — local, gitignored copy of the configuration (start from
   `config/tracker_local.example.h`). It holds everything: channel name and PSK (hex: 2/32/64
   digits, or Meshtastic-app base64 decoding to 1/16/32 bytes), frequency/modem settings, hop limit,
-  TX power, node number/names, wake intervals, movement threshold, charging/low-battery thresholds,
-  OTA window/progress timeout, GNSS timeouts/strategy, FEM selection. Never commit it (the PSK is
+  TX power, node number/names, wake intervals, movement threshold, battery enable/GPIO/ADC
+  channel/control pin/attenuation/multiplier/OCV table, charging/low-battery thresholds, OTA
+  window/progress timeout, GNSS timeouts/strategy, FEM selection. Never commit it (the PSK is
   inside); it is compiled into the app image. The template's LoRa defaults are EU_868,
   BW 62.5 kHz / UI "62 kHz", SF 7, CR 5, frequency override 869.618 MHz, hop limit 3,
   TX power 27 dBm, sync 0x2B, preamble 16.

@@ -12,45 +12,61 @@
 
 int main(void)
 {
-    static const uint16_t ocv[11] = {
+    static const uint16_t ocv12v[11] = {
         12650, 12570, 12490, 12410, 12320, 12240, 12170, 12100, 12020, 11960, 11890,
+    };
+    static const uint16_t ocv_lipo[11] = {
+        4190, 4050, 3990, 3890, 3800, 3720, 3630, 3530, 3420, 3300, 3100,
     };
 
     /* Exact table points: 100 % down to 0 % in 10 % steps. */
     for (int i = 0; i < 11; i++) {
-        CHECK(battery_percent_ocv(ocv[i]) == (uint8_t)((10 - i) * 10));
+        CHECK(battery_percent_ocv(ocv12v[i], ocv12v, 11) == (uint8_t)((10 - i) * 10));
+        CHECK(battery_percent_ocv(ocv_lipo[i], ocv_lipo, 11) == (uint8_t)((10 - i) * 10));
     }
 
     /* Clamping. */
-    CHECK(battery_percent_ocv(0) == 0);
-    CHECK(battery_percent_ocv(11000) == 0);
-    CHECK(battery_percent_ocv(11889) == 0);
-    CHECK(battery_percent_ocv(11890) == 0);
-    CHECK(battery_percent_ocv(12650) == 100);
-    CHECK(battery_percent_ocv(12651) == 100);
-    CHECK(battery_percent_ocv(14000) == 100);
-    CHECK(battery_percent_ocv(UINT16_MAX) == 100);
+    CHECK(battery_percent_ocv(0, ocv12v, 11) == 0);
+    CHECK(battery_percent_ocv(11000, ocv12v, 11) == 0);
+    CHECK(battery_percent_ocv(11889, ocv12v, 11) == 0);
+    CHECK(battery_percent_ocv(11890, ocv12v, 11) == 0);
+    CHECK(battery_percent_ocv(12650, ocv12v, 11) == 100);
+    CHECK(battery_percent_ocv(12651, ocv12v, 11) == 100);
+    CHECK(battery_percent_ocv(14000, ocv12v, 11) == 100);
+    CHECK(battery_percent_ocv(UINT16_MAX, ocv12v, 11) == 100);
+    CHECK(battery_percent_ocv(3099, ocv_lipo, 11) == 0);
+    CHECK(battery_percent_ocv(3100, ocv_lipo, 11) == 0);
+    CHECK(battery_percent_ocv(4190, ocv_lipo, 11) == 100);
 
     /* Interior linear interpolation (integer arithmetic per spec formula). */
-    CHECK(battery_percent_ocv(12610) == 95);
-    CHECK(battery_percent_ocv(12530) == 85);
-    CHECK(battery_percent_ocv(12450) == 75);
-    CHECK(battery_percent_ocv(12365) == 65);
-    CHECK(battery_percent_ocv(12280) == 55);
-    CHECK(battery_percent_ocv(12240) == 50);
-    CHECK(battery_percent_ocv(12145) == 36); /* variant formula: 36.43 -> 36 */
-    CHECK(battery_percent_ocv(12100) == 30);
-    CHECK(battery_percent_ocv(12060) == 25);
-    CHECK(battery_percent_ocv(11990) == 15);
-    CHECK(battery_percent_ocv(11925) == 5);
+    CHECK(battery_percent_ocv(12610, ocv12v, 11) == 95);
+    CHECK(battery_percent_ocv(12530, ocv12v, 11) == 85);
+    CHECK(battery_percent_ocv(12450, ocv12v, 11) == 75);
+    CHECK(battery_percent_ocv(12365, ocv12v, 11) == 65);
+    CHECK(battery_percent_ocv(12280, ocv12v, 11) == 55);
+    CHECK(battery_percent_ocv(12240, ocv12v, 11) == 50);
+    CHECK(battery_percent_ocv(12145, ocv12v, 11) == 36); /* variant formula: 36.43 -> 36 */
+    CHECK(battery_percent_ocv(12100, ocv12v, 11) == 30);
+    CHECK(battery_percent_ocv(12060, ocv12v, 11) == 25);
+    CHECK(battery_percent_ocv(11990, ocv12v, 11) == 15);
+    CHECK(battery_percent_ocv(11925, ocv12v, 11) == 5);
+
+    /* LiPo default table: 4120 mV is halfway between 4190 and 4050 -> 95 %. */
+    CHECK(battery_percent_ocv(4120, ocv_lipo, 11) == 95);
+    CHECK(battery_percent_ocv(3800, ocv_lipo, 11) == 60);
+    CHECK(battery_percent_ocv(3300, ocv_lipo, 11) == 10);
 
     /* Non-integer interior values (complete interpolation, truncated once). */
-    CHECK(battery_percent_ocv(12169) == 39);
-    CHECK(battery_percent_ocv(12144) == 36);
-    CHECK(battery_percent_ocv(12142) == 36);
-    CHECK(battery_percent_ocv(12239) == 49);
-    CHECK(battery_percent_ocv(12409) == 69);
-    CHECK(battery_percent_ocv(11959) == 9);
+    CHECK(battery_percent_ocv(12169, ocv12v, 11) == 39);
+    CHECK(battery_percent_ocv(12144, ocv12v, 11) == 36);
+    CHECK(battery_percent_ocv(12142, ocv12v, 11) == 36);
+    CHECK(battery_percent_ocv(12239, ocv12v, 11) == 49);
+    CHECK(battery_percent_ocv(12409, ocv12v, 11) == 69);
+    CHECK(battery_percent_ocv(11959, ocv12v, 11) == 9);
+
+    /* Invalid table arguments. */
+    CHECK(battery_percent_ocv(4000, NULL, 11) == 0);
+    CHECK(battery_percent_ocv(4000, ocv_lipo, 1) == 0);
 
     /* Charging latch hysteresis: enter > 13200, exit < 13000. */
     CHECK(!charging_latch_update(false, 13200, 13200, 13000)); /* == enter stays */

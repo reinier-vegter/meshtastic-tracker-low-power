@@ -83,26 +83,33 @@ void app_main(void)
     }
     esp_task_wdt_reset();
 
-    battery_init();
+    const bool battery_enabled = cfg.battery_enabled;
     tracker_battery_t batt;
     memset(&batt, 0, sizeof(batt));
-    if (battery_measure(&batt) != ESP_OK || !batt.valid) {
-        memset(&batt, 0, sizeof(batt));
-        ESP_LOGW(TAG, "battery measurement failed; telemetry skipped");
+    if (!battery_enabled) {
+        g_rtc_state.charging_latched = false;
+        g_rtc_state.low_batt_count = 0;
+        ESP_LOGI(TAG, "battery sensing disabled");
     } else {
-        const uint16_t chg_enter = cfg_valid ? cfg.charging_enter_mv : 13200;
-        const uint16_t chg_exit = cfg_valid ? cfg.charging_exit_mv : 13000;
-        g_rtc_state.charging_latched = charging_latch_update(
-            g_rtc_state.charging_latched, batt.mv, chg_enter, chg_exit);
+        battery_init(&cfg);
+        if (battery_measure(&cfg, &batt) != ESP_OK || !batt.valid) {
+            memset(&batt, 0, sizeof(batt));
+            ESP_LOGW(TAG, "battery measurement failed; telemetry skipped");
+        } else {
+            const uint16_t chg_enter = cfg.charging_enter_mv ? cfg.charging_enter_mv : 4200;
+            const uint16_t chg_exit = cfg.charging_exit_mv ? cfg.charging_exit_mv : 4100;
+            g_rtc_state.charging_latched = charging_latch_update(
+                g_rtc_state.charging_latched, batt.mv, chg_enter, chg_exit);
+        }
     }
 
     bool normal_cycle = true;
     uint32_t interval_s = cfg_valid ? cfg.interval_default_s : 900;
 
     if (batt.valid) {
-        const uint16_t low_mv = cfg_valid ? cfg.low_batt_mv : 11890;
-        const uint8_t confirm_count = cfg_valid ? cfg.low_batt_confirm_count : 3;
-        const uint16_t confirm_delay_s = cfg_valid ? cfg.low_batt_confirm_delay_s : 60;
+        const uint16_t low_mv = cfg.low_batt_mv ? cfg.low_batt_mv : 3100;
+        const uint8_t confirm_count = cfg.low_batt_confirm_count;
+        const uint16_t confirm_delay_s = cfg.low_batt_confirm_delay_s ? cfg.low_batt_confirm_delay_s : 60;
         tracker_low_batt_action_t action =
             schedule_low_batt_step(batt.mv, low_mv, confirm_count, &g_rtc_state.low_batt_count);
 
@@ -207,7 +214,7 @@ void app_main(void)
                                          g_rtc_state.charging_latched, moved);
 
         ESP_LOGI(TAG, "cycle: batt=%s fix=%s moved=%s charging=%s interval=%" PRIu32 " s",
-                 batt.valid ? "ok" : "fail", have_fix ? "ok" : "none",
+                 batt.valid ? "ok" : (battery_enabled ? "fail" : "off"), have_fix ? "ok" : "none",
                  moved ? "yes" : "no", g_rtc_state.charging_latched ? "yes" : "no", interval_s);
     }
 

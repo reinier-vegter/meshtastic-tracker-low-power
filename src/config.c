@@ -72,12 +72,26 @@ esp_err_t config_load(tracker_config_t *cfg)
     cfg->move_threshold_m = (uint32_t)(TRACKER_MOVE_THRESHOLD_M);
     cfg->nodeinfo_heartbeat_s = (uint32_t)(TRACKER_NODEINFO_HEARTBEAT_S);
 
-    cfg->charging_enter_mv = (uint16_t)(TRACKER_CHARGING_ENTER_MV);
-    cfg->charging_exit_mv = (uint16_t)(TRACKER_CHARGING_EXIT_MV);
+    cfg->battery_enabled = (TRACKER_BATTERY_ENABLE != 0);
+    cfg->battery_gpio = (uint8_t)(TRACKER_BATTERY_GPIO);
+    cfg->battery_adc_channel = (uint8_t)(TRACKER_BATTERY_ADC_CHANNEL);
+    cfg->battery_ctrl_gpio = (int8_t)(TRACKER_BATTERY_CTRL_GPIO);
+    cfg->battery_ctrl_active_high = (TRACKER_BATTERY_CTRL_ACTIVE_HIGH != 0);
+    cfg->battery_adc_atten_db = (float)(TRACKER_BATTERY_ADC_ATTEN_DB);
+    cfg->battery_adc_multiplier = (float)(TRACKER_BATTERY_ADC_MULTIPLIER);
+#if TRACKER_BATTERY_OCV_POINTS > TRACKER_OCV_POINTS_MAX
+#error "TRACKER_BATTERY_OCV_POINTS exceeds TRACKER_OCV_POINTS_MAX"
+#endif
+    static const uint16_t battery_ocv[TRACKER_BATTERY_OCV_POINTS] = { TRACKER_BATTERY_OCV_MV };
+    cfg->ocv_points = (uint8_t)(TRACKER_BATTERY_OCV_POINTS);
+    memcpy(cfg->ocv_mv, battery_ocv, sizeof(battery_ocv));
 
-    cfg->low_batt_mv = (uint16_t)(TRACKER_LOW_BATT_MV);
-    cfg->low_batt_confirm_count = (uint8_t)(TRACKER_LOW_BATT_CONFIRM_COUNT);
-    cfg->low_batt_confirm_delay_s = (uint16_t)(TRACKER_LOW_BATT_CONFIRM_DELAY_S);
+    cfg->charging_enter_mv = (uint16_t)(TRACKER_BATTERY_CHARGING_ENTER_MV);
+    cfg->charging_exit_mv = (uint16_t)(TRACKER_BATTERY_CHARGING_EXIT_MV);
+
+    cfg->low_batt_mv = (uint16_t)(TRACKER_BATTERY_LOW_BATT_MV);
+    cfg->low_batt_confirm_count = (uint8_t)(TRACKER_BATTERY_LOW_BATT_CONFIRM_COUNT);
+    cfg->low_batt_confirm_delay_s = (uint16_t)(TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S);
 
     cfg->ota_window_s = (uint16_t)(TRACKER_OTA_WINDOW_S);
     cfg->ota_progress_timeout_s = (uint16_t)(TRACKER_OTA_PROGRESS_TIMEOUT_S);
@@ -164,17 +178,43 @@ bool config_is_valid(const tracker_config_t *cfg)
         return false;
     }
 
-    if (cfg->charging_exit_mv >= cfg->charging_enter_mv) {
-        return false;
-    }
-    if (cfg->low_batt_mv >= cfg->charging_exit_mv) {
-        return false;
-    }
-    if (cfg->low_batt_confirm_count > 10) {
-        return false;
-    }
-    if (cfg->low_batt_confirm_delay_s == 0) {
-        return false;
+    if (cfg->battery_enabled) {
+        if (cfg->battery_gpio > 48) {
+            return false;
+        }
+        if (cfg->battery_adc_channel > 9) {
+            return false;
+        }
+        if (cfg->battery_ctrl_gpio < -1 || cfg->battery_ctrl_gpio > 48) {
+            return false;
+        }
+        if (cfg->battery_adc_atten_db != 0.0f && cfg->battery_adc_atten_db != 2.5f &&
+            cfg->battery_adc_atten_db != 6.0f && cfg->battery_adc_atten_db != 12.0f) {
+            return false;
+        }
+        if (!(cfg->battery_adc_multiplier > 0.0f)) {
+            return false;
+        }
+        if (cfg->ocv_points < 2 || cfg->ocv_points > TRACKER_OCV_POINTS_MAX) {
+            return false;
+        }
+        for (uint8_t i = 1; i < cfg->ocv_points; i++) {
+            if (cfg->ocv_mv[i - 1] <= cfg->ocv_mv[i]) {
+                return false;
+            }
+        }
+        if (cfg->charging_exit_mv >= cfg->charging_enter_mv) {
+            return false;
+        }
+        if (cfg->low_batt_mv >= cfg->charging_exit_mv) {
+            return false;
+        }
+        if (cfg->low_batt_confirm_count > 10) {
+            return false;
+        }
+        if (cfg->low_batt_confirm_delay_s == 0) {
+            return false;
+        }
     }
     if (cfg->ota_window_s == 0 || cfg->ota_progress_timeout_s == 0) {
         return false;

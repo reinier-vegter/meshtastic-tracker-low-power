@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "config.h"
 #include "esp_err.h"
 
 typedef struct {
@@ -10,9 +11,9 @@ typedef struct {
     uint8_t percent;
 } tracker_battery_t;
 
-/* Configures ADC1 oneshot for GPIO6 / ADC1_CH5 with curve-fitting calibration. */
-void battery_init(void);
+/* Configures ADC1 oneshot for the configured battery channel with curve-fitting calibration. */
+void battery_init(const tracker_config_t *cfg);
 
-/* Averages 15 samples, scales by the 16.44 multiplier and computes OCV percent.
- * Returns an error (valid = false) on ADC failure without fabricating values. */
-esp_err_t battery_measure(tracker_battery_t *out);
+/* Averages 15 samples, scales by the configured multiplier and computes OCV percent
+ * from the configured OCV table. Returns an error (valid = false) on ADC failure. */
+esp_err_t battery_measure(const tracker_config_t *cfg, tracker_battery_t *out);

@@ -1,29 +1,26 @@
 #include "battery_math.h"
+#include <stddef.h>
 
-/* Heltec V4 12 V variant OCV table (55 Ah lead-acid), 100 % down to 0 % in 10 % steps. */
-static const uint16_t s_ocv_mv[] = {
-    12650, 12570, 12490, 12410, 12320, 12240, 12170, 12100, 12020, 11960, 11890,
-};
-
-#define OCV_POINTS (sizeof(s_ocv_mv) / sizeof(s_ocv_mv[0]))
-
-uint8_t battery_percent_ocv(uint16_t mv)
+uint8_t battery_percent_ocv(uint16_t mv, const uint16_t *ocv_mv, uint8_t ocv_points)
 {
-    if (mv >= s_ocv_mv[0]) {
+    if (ocv_mv == NULL || ocv_points < 2) {
+        return 0;
+    }
+    if (mv >= ocv_mv[0]) {
         return 100;
     }
-    if (mv <= s_ocv_mv[OCV_POINTS - 1]) {
+    if (mv <= ocv_mv[ocv_points - 1]) {
         return 0;
     }
 
     /* Same interpolation as Meshtastic 2.7.26 Power.cpp: compute the full
      * percentage, then truncate once (not the per-segment drop). */
-    for (uint32_t i = 1; i < OCV_POINTS; i++) {
-        if (mv >= s_ocv_mv[i]) {
-            const double soc = (100.0 / (double)(OCV_POINTS - 1)) *
-                ((double)(OCV_POINTS - 1 - i) +
-                 (double)(mv - s_ocv_mv[i]) /
-                     (double)(s_ocv_mv[i - 1] - s_ocv_mv[i]));
+    for (uint32_t i = 1; i < ocv_points; i++) {
+        if (mv >= ocv_mv[i]) {
+            const double soc = (100.0 / (double)(ocv_points - 1)) *
+                ((double)(ocv_points - 1 - i) +
+                 (double)(mv - ocv_mv[i]) /
+                     (double)(ocv_mv[i - 1] - ocv_mv[i]));
             if (soc <= 0.0) {
                 return 0;
             }

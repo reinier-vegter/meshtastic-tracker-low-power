@@ -35,10 +35,29 @@ Divider = (R1 + R2) / R2 = (1.51 MΩ + 100 kΩ) / 100 kΩ = 16.1:1
   about 18 V for a meaningful measurement (1.12 V at GPIO6). The D2–D6 clamp limits the pin to
   roughly 2.2 V above that, but the measurement is no longer usable.
 
-The firmware reads GPIO6 with ADC1_CH5, 2.5 dB attenuation, curve-fit calibration, 15 samples
-averaged, and multiplies by `BATTERY_ADC_MULTIPLIER` in `src/battery.c` (currently **16.44**,
-calibrated; the nominal resistor ratio is 16.1). If you use different resistors, recalculate the
-multiplier as `(R1a + R1b + R2) / R2` and update `src/battery.c`.
+The firmware default is Meshtastic's Heltec V4 lithium battery setup (GPIO1 / ADC1_CH0, divider
+enable GPIO37, multiplier 5.1205, Li-ion OCV 4190..3100 mV). This 12 V divider is an override;
+replace the `TRACKER_BATTERY_*` block in `config/tracker_local.h` with the values from the
+commented block in `config/tracker_local.example.h`:
+
+```c
+#define TRACKER_BATTERY_ENABLE 1
+#define TRACKER_BATTERY_GPIO 6
+#define TRACKER_BATTERY_ADC_CHANNEL 5
+#define TRACKER_BATTERY_CTRL_GPIO -1
+#define TRACKER_BATTERY_CTRL_ACTIVE_HIGH 1
+#define TRACKER_BATTERY_ADC_ATTEN_DB 2.5f
+#define TRACKER_TRACKER_BATTERY_ADC_MULTIPLIER 16.44f
+#define TRACKER_BATTERY_OCV_POINTS 11
+#define TRACKER_BATTERY_OCV_MV 12650, 12570, 12490, 12410, 12320, 12240, 12170, 12100, 12020, 11960, 11890
+#define TRACKER_BATTERY_CHARGING_ENTER_MV 13200
+#define TRACKER_BATTERY_CHARGING_EXIT_MV 13000
+#define TRACKER_BATTERY_LOW_BATT_MV 11890
+```
+
+The multiplier **16.44** is calibrated; the nominal resistor ratio is 16.1. If you use different
+resistors, recalculate the multiplier as `(R1a + R1b + R2) / R2` and update
+`TRACKER_TRACKER_BATTERY_ADC_MULTIPLIER`. Set `TRACKER_BATTERY_ENABLE` to 0 if no battery is fitted.
 
 ## Components (BOM)
 
@@ -55,7 +74,7 @@ multiplier as `(R1a + R1b + R2) / R2` and update `src/battery.c`.
 | Stripboard | 2.54 mm pitch, ≥ 30 columns × 4 adjacent tracks | ~73.7 × 7.62 mm grid, excluding cut edges |
 
 Prefer 1 % resistors. With 5 % parts the ratio can be off by a few percent; for voltage display
-that is usually acceptable, but it can be calibrated by changing `BATTERY_ADC_MULTIPLIER`.
+that is usually acceptable, but it can be calibrated by changing `TRACKER_BATTERY_ADC_MULTIPLIER`.
 
 ## Stripboard layout
 
@@ -94,7 +113,7 @@ All four copper tracks stay continuous; no track cuts are needed for this layout
 6. Check with a multimeter that the charger's 12 V− input is connected to its USB− output.
    Only then do battery, charger and Heltec share the same GND. If not, use a different charger
    or an isolated supply; otherwise the Heltec GND floats and the measurement is unreliable.
-7. Read telemetry battery voltage and adjust `BATTERY_ADC_MULTIPLIER` if needed.
+7. Read telemetry battery voltage and adjust `TRACKER_BATTERY_ADC_MULTIPLIER` if needed.
 
 ## Safety notes
 
@@ -109,9 +128,9 @@ All four copper tracks stay continuous; no track cuts are needed for this layout
 - **D7 is a silicon diode** and clamps negative voltages around −0.7 V. The ESP32 pin absolute
   maximum is −0.3 V; with R1 current limiting this is a practical compromise. A Schottky (e.g.
   BAT54) clamps lower. D7 can be omitted.
-- **LiPo percentage is unusable.** The firmware uses the 11-point lead-acid OCV table in
-  `src/battery_math.c`, not a LiPo table; only trust the voltage/OCV-derived percentage for a
-  12 V lead-acid battery.
+- **Use the lead-acid OCV override.** The firmware defaults to a Li-ion/LiPo OCV table; with the
+  12 V divider, set `TRACKER_BATTERY_OCV_MV` to the lead-acid table shown above so the reported
+  percentage is meaningful.
 - **GPIO6 is the OLED variant.** On the TFT variant GPIO6 may be used for something else.
 - The divider is permanently across the battery: about 7.8 µA.
 - The ADC is less linear at the top of its range; ESP32-S3 calibration and the multiplier mostly
