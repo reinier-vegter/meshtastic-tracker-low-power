@@ -10,23 +10,8 @@ Specification: [`REQUIREMENTS.md`](REQUIREMENTS.md). Design and verification gap
 ## Hardware assumptions
 
 - Heltec WiFi LoRa 32 V4 (16 MB flash), powered from a 5 V supply.
-- Battery support is chosen with one flavour in `config/tracker_local.h`:
-  `#define TRACKER_BATTERY_TYPE "liion_usb"` (also `"none"`, `"liion_solar"`,
-  `"lead_acid_12v"`, `"agm_gel_12v"`). Profiles bundle the sensing pins/calibration, OCV curve,
-  charging detection and low-battery policy; optional simple toggles (`TRACKER_BATTERY_LOW_BATT_PCT`,
-  `TRACKER_BATTERY_HARD_OFF`) and documented advanced overrides are available.
-  - `liion_usb` (Heltec default): GPIO1 / ADC1_CH0, divider enable GPIO37 active high (driven only
-    while sampling), 2.5 dB attenuation, curve-fit calibration, multiplier 5.1205 (`4.9 * 1.045`),
-    Li-ion OCV 4190..3100 mV.
-  - `liion_solar`: same 1S Li-ion cell on the V4 SH1.25-2P solar input (5 V-class panel; solar
-    charging is board hardware, the MCU sees only VBAT); absent detection disabled so deep
-    discharge can recover.
-  - `lead_acid_12v`: 12 V flooded battery on the external divider (GPIO6 / ADC1_CH5), multiplier
-    16.44, OCV 12650..11890 mV, charging 13.2/13.0 V, low-battery sleep at 25 %.
-  - `agm_gel_12v`: same divider, generic AGM/gel curve 12850..11800 mV, low-battery sleep at 25 %.
-  - `none`: no sensing, telemetry or protection (USB 5 V adapter, power bank or bench).
-  Every rechargeable profile sleeps at its cutoff and rechecks the battery hourly by default
-  (`TRACKER_BATTERY_HARD_OFF 1` selects permanent deep sleep until reset instead).
+- Battery support is chosen with one line in `config/tracker_local.h` (default `"liion_usb"`).
+  See [Battery, charging and sleep](#battery-charging-and-sleep) for the options and behaviour.
 - GNSS L76K UART1 9600: ESP TX GPIO38, ESP RX GPIO39; VGNSS GPIO34 (active low), standby/wake GPIO40,
   reset GPIO42; strategies `standby` (hot start, default; L76K WAKEUP low = standby, ~20 µA
   datasheet) or `power-down` (VGNSS off, cold start). The Heltec V4 GNSS kit uses this same L76K
@@ -41,6 +26,60 @@ Specification: [`REQUIREMENTS.md`](REQUIREMENTS.md). Design and verification gap
 - 16 MB partition table: `nvs` 0x9000/0x5000, `otadata` 0xe000/0x2000, `ota_0` 0x10000/0x640000,
   `ota_1` 0x650000/0x640000. The `nvs` partition is only for ESP-IDF/BLE internal data; tracker
   settings are not stored there and the firmware never erases it.
+
+## Battery, charging and sleep
+
+Pick **one** battery option in `config/tracker_local.h`:
+
+```c
+#define TRACKER_BATTERY_TYPE "liion_usb"
+```
+
+| Option | Use it for | Battery voltage sense | Low-battery sleep starts at | Recovers at |
+| --- | --- | --- | --- | --- |
+| `"none"` | USB 5 V adapter, USB power bank, bench supply | No sensing | — | — |
+| `"liion_usb"` | 1S Li-ion/LiPo on the Heltec JST connector, charged via USB-C | Heltec on-board divider (GPIO1) | 0 % (3.10 V) | 5 % (3.20 V) |
+| `"liion_solar"` | Same 1S Li-ion battery, charged by a 5 V-class panel on the V4 solar input | Heltec on-board divider (GPIO1) | 0 % (3.10 V) | 5 % (3.20 V) |
+| `"lead_acid_12v"` | 12 V flooded/wet-cell battery on the external divider | Divider on GPIO6 | 25 % (12.06 V) | 30 % (12.10 V) |
+| `"agm_gel_12v"` | 12 V AGM or gel battery on the external divider | Divider on GPIO6 | 25 % (12.01 V) | 30 % (12.06 V) |
+
+Each option also sets the wiring pins, ADC calibration, battery percentage curve and protection
+policy. You normally only edit `TRACKER_BATTERY_TYPE`; the other values are there for advanced
+overrides (see `config/tracker_local.example.h` and `docs/hardware/12v-sense.md`).
+
+**Sleep and charging in plain terms**
+
+- **Normal operation**: wake on a timer (900 s), take a GNSS fix and transmit position plus battery
+  telemetry, then deep sleep. While moving (> 100 m) it switches to 300 s. On 12 V profiles it
+  also switches to 300 s while charging is detected.
+- **Low battery**: if the battery reads below the cutoff, GNSS and radio transmissions are skipped
+  and the battery is rechecked after 60 s, up to 3 times (~3 minutes) to ride out transient sags
+  such as engine cranking. If it is still low, the tracker deep sleeps with GNSS, radio and BLE
+  off and wakes **once per hour only to check the battery**. Once it reaches the recovery level
+  above, normal tracking resumes automatically. This is a recoverable sleep, not a power cut.
+- **Hard-off option**: uncomment `#define TRACKER_BATTERY_HARD_OFF 1` to make confirmed low battery
+  enter permanent deep sleep until a hardware reset or power cycle instead of hourly rechecks.
+- **Custom cutoff**: uncomment `#define TRACKER_BATTERY_LOW_BATT_PCT 25` (0–95; profile default is
+  25 for lead-acid/AGM/gel and 0 for Li-ion) to change the low-battery threshold; recovery is
+  always 5 percentage points above it.
+- **Charging detection**: 12 V flooded/AGM/gel profiles detect charging by voltage (> 13.2 V,
+  release < 13.0 V), which works with an alternator or charger. 1S Li-ion profiles leave charging
+  detection off by default because a Li-ion charger clamps at 4.2 V, the same as a full resting
+  cell; Heltec V4 does not expose a charger/USB status pin to the firmware. With detection off,
+  fast 300 s reporting is driven by movement only.
+- **Solar**: `"liion_solar"` is for the Heltec V4 solar charging input (SH1.25-2P, 5 V-class panel,
+  not a 12 V panel). Charging itself is done by the board hardware; the firmware only sees battery
+  voltage. It never permanently sleeps on low battery, so the tracker recovers when the sun
+  returns. A 12 V AGM/lead-acid battery needs a separate 12 V solar controller.
+- **USB / power bank / no battery**: choose `"none"` for a 5 V USB adapter, USB power bank or
+  bench supply; it uses normal timer sleep with no battery telemetry or low-battery protection.
+  With `"liion_usb"` and no JST battery fitted, the ~2.2 V reading is treated as absent (no
+  telemetry/protection, normal timer cycles). A connected PC USB host additionally enters debug
+  mode and stays awake for the console; a dumb 5 V supply or power bank does not.
+- **AGM/gel percentages**: the `"agm_gel_12v"` curve is a generic AGM/gel approximation (12.85 V =
+  100 % down to 11.80 V = 0 %). If your battery maker publishes a curve, override the OCV table or
+  cutoff; voltage-based percentage is only accurate for a rested battery and is approximate under
+  load or charging.
 
 ## 12 V battery measurement hardware
 
