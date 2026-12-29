@@ -34,6 +34,7 @@ void state_init(bool deep_sleep_wake)
     if (!valid || !deep_sleep_wake) {
         g_rtc_state.packet_id = seed_packet_id();
         g_rtc_state.low_batt_count = 0;
+        g_rtc_state.charging_latched = false;
     }
 }
 

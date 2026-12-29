@@ -57,11 +57,16 @@ typedef struct {
     uint8_t ocv_points;
     uint16_t ocv_mv[TRACKER_OCV_POINTS_MAX];
 
+    bool battery_charging_detect; /* voltage-latch charging detection enabled */
     uint16_t charging_enter_mv;
     uint16_t charging_exit_mv;
 
-    uint16_t battery_absent_mv; /* below this = no battery (USB bench), 0 = disabled */
-    uint16_t low_batt_mv;
+    uint16_t battery_absent_mv; /* below this = no battery detected, 0 = disabled */
+    uint8_t battery_low_batt_pct; /* configured cutoff percentage (0-95) */
+    uint16_t low_batt_mv;         /* derived cutoff voltage */
+    uint16_t low_batt_recovery_mv; /* derived recovery voltage (cutoff + 5 %) */
+    bool low_batt_hard_off;       /* 1 = permanent deep sleep instead of rechecks */
+    uint32_t low_batt_recheck_s;  /* low-battery recheck interval (seconds) */
     uint8_t low_batt_confirm_count;
     uint16_t low_batt_confirm_delay_s;
 

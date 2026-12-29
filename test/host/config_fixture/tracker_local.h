@@ -1,0 +1,34 @@
+#pragma once
+
+/* Host-test fixture: non-secret settings with default Li-ion profile. */
+#define TRACKER_CHANNEL_PSK "ab"
+#define TRACKER_CHANNEL_NAME "test"
+#define TRACKER_LORA_REGION "EU_868"
+#define TRACKER_FREQ_KHZ 869525
+#define TRACKER_BW_KHZ 250.0f
+#define TRACKER_SF 11
+#define TRACKER_CR 5
+#define TRACKER_SYNC_WORD 0x2b
+#define TRACKER_PREAMBLE 16
+#define TRACKER_TX_POWER_DBM 27
+#define TRACKER_HOP_LIMIT 3
+
+#define TRACKER_NODE_NUM 0x11223344u
+#define TRACKER_LONG_NAME "test-tracker"
+#define TRACKER_SHORT_NAME "BT"
+
+#define TRACKER_INTERVAL_DEFAULT_S 900
+#define TRACKER_INTERVAL_FAST_S 300
+#define TRACKER_MOVE_THRESHOLD_M 100
+#define TRACKER_NODEINFO_HEARTBEAT_S 86400
+
+#define TRACKER_BATTERY_TYPE "liion_usb"
+
+#define TRACKER_OTA_WINDOW_S 300
+#define TRACKER_OTA_PROGRESS_TIMEOUT_S 60
+#define TRACKER_OTA_PASSKEY 123456
+
+#define TRACKER_GNSS_TIMEOUT_S 60
+#define TRACKER_GNSS_COLD_TIMEOUT_S 90
+#define TRACKER_GNSS_STRATEGY "standby"
+#define TRACKER_FEM "auto"

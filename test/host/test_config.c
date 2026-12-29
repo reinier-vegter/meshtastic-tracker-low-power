@@ -47,10 +47,15 @@ static void make_valid(tracker_config_t *cfg)
         4190, 4050, 3990, 3890, 3800, 3720, 3630, 3530, 3420, 3300, 3100,
     };
     memcpy(cfg->ocv_mv, lipo_ocv, sizeof(lipo_ocv));
+    cfg->battery_charging_detect = true;
     cfg->charging_enter_mv = 4200;
     cfg->charging_exit_mv = 4100;
     cfg->battery_absent_mv = 0;
+    cfg->battery_low_batt_pct = 0;
     cfg->low_batt_mv = 3100;
+    cfg->low_batt_recovery_mv = 3200;
+    cfg->low_batt_hard_off = false;
+    cfg->low_batt_recheck_s = 3600;
     cfg->low_batt_confirm_count = 3;
     cfg->low_batt_confirm_delay_s = 60;
     cfg->ota_window_s = 300;
@@ -110,7 +115,14 @@ static int test_invalid_config(void)
     EXPECT_INVALID(bad.ocv_points = 1);
     EXPECT_INVALID(bad.ocv_mv[3] = bad.ocv_mv[2]);
     EXPECT_INVALID(bad.charging_exit_mv = 4200);
+    EXPECT_INVALID(bad.charging_exit_mv = 0);
+    EXPECT_INVALID(bad.charging_enter_mv = 0);
+    EXPECT_INVALID(bad.charging_exit_mv = 3200); /* must be above recovery 3200 */
     EXPECT_INVALID(bad.low_batt_mv = 4100);
+    EXPECT_INVALID(bad.battery_low_batt_pct = 96);
+    EXPECT_INVALID(bad.low_batt_mv = 0);
+    EXPECT_INVALID(bad.low_batt_recovery_mv = 3100);
+    EXPECT_INVALID(bad.low_batt_recovery_mv = 3000);
     EXPECT_INVALID(bad.battery_absent_mv = 3100);
     EXPECT_INVALID(bad.battery_absent_mv = 3200);
     {
@@ -119,9 +131,19 @@ static int test_invalid_config(void)
         CHECK(config_is_valid(&ok));
         ok.battery_absent_mv = 0;
         CHECK(config_is_valid(&ok));
+        ok.battery_low_batt_pct = 95;
+        CHECK(config_is_valid(&ok));
+        ok.battery_charging_detect = false;
+        ok.charging_enter_mv = 0;
+        ok.charging_exit_mv = 0;
+        CHECK(config_is_valid(&ok));
+        ok.low_batt_hard_off = true;
+        CHECK(config_is_valid(&ok));
     }
+    EXPECT_INVALID(bad.battery_charging_detect = false); /* thresholds still set */
     EXPECT_INVALID(bad.low_batt_confirm_count = 11);
     EXPECT_INVALID(bad.low_batt_confirm_delay_s = 0);
+    EXPECT_INVALID(bad.low_batt_recheck_s = 0);
     EXPECT_INVALID(bad.ota_window_s = 0);
     EXPECT_INVALID(bad.ota_progress_timeout_s = 0);
     EXPECT_INVALID(bad.gnss_timeout_s = 0);
@@ -137,7 +159,38 @@ static int test_invalid_config(void)
     no_batt.battery_ctrl_gpio = -99;
     no_batt.ocv_points = 0;
     no_batt.charging_exit_mv = 0;
+    no_batt.battery_low_batt_pct = 200;
+    no_batt.low_batt_recheck_s = 0;
     CHECK(config_is_valid(&no_batt));
+    return 0;
+}
+
+static int test_load_defaults(void)
+{
+    tracker_config_t cfg;
+    CHECK(config_load(&cfg) == ESP_OK);
+    CHECK(config_is_valid(&cfg));
+
+    /* Host fixture uses the liion_usb profile. */
+    CHECK(cfg.battery_enabled);
+    CHECK(cfg.battery_gpio == 1);
+    CHECK(cfg.battery_adc_channel == 0);
+    CHECK(cfg.battery_ctrl_gpio == 37);
+    CHECK(cfg.battery_ctrl_active_high);
+    CHECK(cfg.battery_adc_atten_db == 2.5f);
+    CHECK(cfg.battery_adc_multiplier > 5.12f && cfg.battery_adc_multiplier < 5.13f);
+    CHECK(cfg.ocv_points == 11);
+    CHECK(cfg.ocv_mv[0] == 4190 && cfg.ocv_mv[10] == 3100);
+    CHECK(!cfg.battery_charging_detect);
+    CHECK(cfg.charging_enter_mv == 0 && cfg.charging_exit_mv == 0);
+    CHECK(cfg.battery_absent_mv == 2600);
+    CHECK(cfg.battery_low_batt_pct == 0);
+    CHECK(cfg.low_batt_mv == 3100);
+    CHECK(cfg.low_batt_recovery_mv == 3200);
+    CHECK(!cfg.low_batt_hard_off);
+    CHECK(cfg.low_batt_recheck_s == 3600);
+    CHECK(cfg.low_batt_confirm_count == 3);
+    CHECK(cfg.low_batt_confirm_delay_s == 60);
     return 0;
 }
 
@@ -227,6 +280,7 @@ static int test_ota_passkey(void)
 int main(void)
 {
     if (test_invalid_config() != 0) return 1;
+    if (test_load_defaults() != 0) return 1;
     if (test_psk() != 0) return 1;
     if (test_ota_passkey() != 0) return 1;
     printf("config: all checks passed\n");

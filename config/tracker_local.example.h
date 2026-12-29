@@ -34,45 +34,30 @@
 #define TRACKER_MOVE_THRESHOLD_M 100
 #define TRACKER_NODEINFO_HEARTBEAT_S 86400
 
-/* Battery sensing. Defaults match Meshtastic's Heltec V4 variant: on-board
- * lithium battery on GPIO1 / ADC1_CH0, 2.5 dB attenuation, multiplier 4.9 * 1.045,
- * and the default Li-ion/LiPo OCV table. Set TRACKER_BATTERY_ENABLE to 0 when
- * there is no battery: measurement, telemetry and low-battery protection are skipped. */
-#define TRACKER_BATTERY_ENABLE 1
-#define TRACKER_BATTERY_GPIO 1
-#define TRACKER_BATTERY_ADC_CHANNEL 0       /* ADC1 channel for the GPIO above */
-#define TRACKER_BATTERY_CTRL_GPIO 37        /* Heltec V4 divider enable; -1 if none */
-#define TRACKER_BATTERY_CTRL_ACTIVE_HIGH 1  /* 0 if the enable pin is active low */
-#define TRACKER_BATTERY_ADC_ATTEN_DB 2.5f   /* 0, 2.5, 6 or 12 dB */
-#define TRACKER_BATTERY_ADC_MULTIPLIER 5.1205f /* 4.9 * 1.045 (Meshtastic default) */
-#define TRACKER_BATTERY_OCV_POINTS 11
-#define TRACKER_BATTERY_OCV_MV 4190, 4050, 3990, 3890, 3800, 3720, 3630, 3530, 3420, 3300, 3100
+/* Battery / power source. Choose one flavour; it sets pins, ADC calibration,
+ * OCV curve, charging detection and low-battery policy:
+ *   "none"          no battery sensing: USB 5 V adapter, power bank or bench power
+ *   "liion_usb"     Heltec JST 1S Li-ion/LiPo charged through USB-C
+ *   "liion_solar"   Heltec JST 1S Li-ion/LiPo charged from the V4 solar input
+ *   "lead_acid_12v" 12 V flooded/wet-cell battery on the external divider (GPIO6/ADC1_CH5)
+ *   "agm_gel_12v"   12 V AGM/gel battery on the external divider (GPIO6/ADC1_CH5)
+ * Lead-acid/AGM/gel sleep at 25 % SoC by default; Li-ion at 0 %. Confirmed low
+ * enters deep sleep and wakes hourly to check recovery (no GNSS/TX/BLE while low).
+ * Solar charging is board hardware; "liion_solar" only adjusts recovery policy. */
+#define TRACKER_BATTERY_TYPE "liion_usb"
 
-/* Charging latch and low-battery thresholds (mV). Li-ion/LiPo defaults. */
-#define TRACKER_BATTERY_CHARGING_ENTER_MV 4200
-#define TRACKER_BATTERY_CHARGING_EXIT_MV 4100
-/* Below this voltage treat the battery as absent (USB bench power): skip
- * low-battery protection, telemetry and deep sleep. 0 disables. Must be
- * below TRACKER_BATTERY_LOW_BATT_MV when nonzero. */
-#define TRACKER_BATTERY_ABSENT_MV 0
-#define TRACKER_BATTERY_LOW_BATT_MV 3100
-#define TRACKER_BATTERY_LOW_BATT_CONFIRM_COUNT 3
-#define TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S 60
+/* Optional simple overrides (uncomment to change the flavour default): */
+/* #define TRACKER_BATTERY_LOW_BATT_PCT 25 */
+/* #define TRACKER_BATTERY_HARD_OFF 1 */ /* 1 = permanent deep sleep until reset, not hourly recheck */
 
-/* 12 V lead-acid divider override (GPIO6 / ADC1_CH5, 1 MOhm + 510 kOhm over 100 kOhm,
- * see docs/hardware/12v-sense.md). Replace the battery block above with these values:
-#define TRACKER_BATTERY_GPIO 6
-#define TRACKER_BATTERY_ADC_CHANNEL 5
-#define TRACKER_BATTERY_CTRL_GPIO -1
-#define TRACKER_BATTERY_ADC_ATTEN_DB 2.5f
-#define TRACKER_BATTERY_ADC_MULTIPLIER 16.44f
-#define TRACKER_BATTERY_OCV_POINTS 11
-#define TRACKER_BATTERY_OCV_MV 12650, 12570, 12490, 12410, 12320, 12240, 12170, 12100, 12020, 11960, 11890
-#define TRACKER_BATTERY_CHARGING_ENTER_MV 13200
-#define TRACKER_BATTERY_CHARGING_EXIT_MV 13000
-#define TRACKER_BATTERY_ABSENT_MV 6000
-#define TRACKER_BATTERY_LOW_BATT_MV 11890
- */
+/* Advanced overrides for custom hardware/chemistry (normally left unset; see
+ * docs/hardware/12v-sense.md): TRACKER_BATTERY_ADC_MULTIPLIER,
+ * TRACKER_BATTERY_GPIO, TRACKER_BATTERY_ADC_CHANNEL, TRACKER_BATTERY_CTRL_GPIO,
+ * TRACKER_BATTERY_CTRL_ACTIVE_HIGH, TRACKER_BATTERY_ADC_ATTEN_DB,
+ * TRACKER_BATTERY_OCV_POINTS + TRACKER_BATTERY_OCV_MV, TRACKER_BATTERY_ABSENT_MV,
+ * TRACKER_BATTERY_CHARGING_ENTER_MV + TRACKER_BATTERY_CHARGING_EXIT_MV (0/0 disables),
+ * TRACKER_BATTERY_RECHECK_S, TRACKER_BATTERY_LOW_BATT_CONFIRM_COUNT,
+ * TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S. */
 
 /* BLE OTA base window (cold boot only; connected extension adds up to 600 s) and
  * progress timeout, seconds. */

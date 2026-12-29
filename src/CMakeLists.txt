@@ -5,6 +5,7 @@ idf_component_register(
         "state.c"
         "battery.c"
         "battery_math.c"
+        "battery_profile.c"
         "schedule.c"
         "gnss.c"
         "gnss_parse.c"

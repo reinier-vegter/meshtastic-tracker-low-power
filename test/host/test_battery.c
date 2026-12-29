@@ -68,6 +68,35 @@ int main(void)
     CHECK(battery_percent_ocv(4000, NULL, 11) == 0);
     CHECK(battery_percent_ocv(4000, ocv_lipo, 1) == 0);
 
+    /* OCV threshold for a percentage (used for low-battery cutoff/recovery). */
+    static const uint16_t ocv_agm[11] = {
+        12850, 12750, 12650, 12540, 12420, 12300, 12180, 12060, 11960, 11880, 11800,
+    };
+    uint16_t mv = 0;
+    CHECK(battery_ocv_mv_for_pct(100, ocv12v, 11, &mv) && mv == 12650);
+    CHECK(battery_ocv_mv_for_pct(0, ocv12v, 11, &mv) && mv == 11890);
+    CHECK(battery_ocv_mv_for_pct(25, ocv12v, 11, &mv) && mv == 12060);
+    CHECK(battery_ocv_mv_for_pct(30, ocv12v, 11, &mv) && mv == 12100);
+    CHECK(battery_ocv_mv_for_pct(5, ocv_lipo, 11, &mv) && mv == 3200);
+    CHECK(battery_ocv_mv_for_pct(0, ocv_lipo, 11, &mv) && mv == 3100);
+    CHECK(battery_ocv_mv_for_pct(25, ocv_agm, 11, &mv) && mv == 12010);
+    CHECK(battery_ocv_mv_for_pct(30, ocv_agm, 11, &mv) && mv == 12060);
+
+    /* Two-point custom table. */
+    static const uint16_t ocv_two[2] = {4000, 3000};
+    CHECK(battery_ocv_mv_for_pct(100, ocv_two, 2, &mv) && mv == 4000);
+    CHECK(battery_ocv_mv_for_pct(0, ocv_two, 2, &mv) && mv == 3000);
+    CHECK(battery_ocv_mv_for_pct(50, ocv_two, 2, &mv) && mv == 3500);
+    CHECK(battery_ocv_mv_for_pct(25, ocv_two, 2, &mv) && mv == 3250);
+    CHECK(battery_ocv_mv_for_pct(75, ocv_two, 2, &mv) && mv == 3750);
+
+    static const uint16_t ocv_bad[2] = {3000, 3100};
+    CHECK(!battery_ocv_mv_for_pct(50, ocv_bad, 2, &mv));
+    CHECK(!battery_ocv_mv_for_pct(50, ocv_two, 2, NULL));
+    CHECK(!battery_ocv_mv_for_pct(50, NULL, 2, &mv));
+    CHECK(!battery_ocv_mv_for_pct(50, ocv_two, 1, &mv));
+    CHECK(!battery_ocv_mv_for_pct(101, ocv_two, 2, &mv));
+
     /* Charging latch hysteresis: enter > 13200, exit < 13000. */
     CHECK(!charging_latch_update(false, 13200, 13200, 13000)); /* == enter stays */
     CHECK(charging_latch_update(false, 13201, 13200, 13000));  /* > enter latches */

@@ -42,47 +42,88 @@ No other wakeups or background tasks are allowed. The only exception is the cold
 - Fire-and-forget: no acknowledgement or receive path.
 
 ### FR-4 — Telemetry and identity
-- Every wake, transmit `TELEMETRY_APP` (portnum 67) `DeviceMetrics` with battery voltage (V) and battery level (0–100 %), derived from the battery measurement (FR-5).
+- Every normal wake with a present battery and a valid measurement, transmit `TELEMETRY_APP` (portnum 67) `DeviceMetrics` with battery voltage (V) and battery level (0–100 %), derived from the battery measurement (FR-5). Skip telemetry when battery sensing is `"none"`, the battery is absent or the measurement fails.
 - Transmit `NODEINFO_APP` (portnum 4) on cold boot and at a configurable heartbeat (default 24 h), with the configured node number, long name, short name and hardware model (HELTEC_V4 = 110).
 - Use a stable Meshtastic node number and long name so the Home Assistant device-tracker entity can be updated.
 
 ### FR-5 — Battery measurement and charging detection
-- Battery sensing is configured in `config/tracker_local.h` with `TRACKER_BATTERY_*` macros; all
-  pins, ADC settings and voltage levels are part of the main config file. Default matches
-  Meshtastic's Heltec V4 lithium battery setup:
-  - on-board lithium battery on GPIO1 / ADC1_CH0, divider enable ADC_CTRL GPIO37 (active high,
-    driven only while sampling), ADC attenuation 2.5 dB, multiplier `4.9 * 1.045 = 5.1205`,
-    curve-fit calibration, 15 averaged samples.
-  - 11-point Li-ion/LiPo OCV table (4190, 4050, 3990, 3890, 3800, 3720, 3630, 3530, 3420, 3300,
-    3100 mV), linearly interpolated; >= 4190 mV reports 100 %, <= 3100 mV reports 0 %.
-- Set `TRACKER_BATTERY_ENABLE` to 0 when no battery is present: battery measurement, charging
-  latch, low-battery protection and battery telemetry are skipped; the wake interval then depends
-  only on movement.
-- 12 V lead-acid divider override (kept in the commented block in `config/tracker_local.example.h`
-  and in `docs/hardware/12v-sense.md`): GPIO6 / ADC1_CH5, no control pin, attenuation 2.5 dB,
-  multiplier 16.44, 11-point OCV table (12650..11890 mV), charging enter > 13.2 V / exit < 13.0 V,
-  low-battery cutoff 11.89 V.
-- Charging detection is latched in RTC memory across deep sleep; thresholds are configurable:
-  - default Li-ion/LiPo: enter charging state when battery voltage > 4.2 V, leave below 4.1 V;
-  - 12 V override: enter > 13.2 V, leave < 13.0 V;
-  - the latch is only changed by fresh voltage samples, with hysteresis as above.
+- Battery support is selected by one flavour string in `config/tracker_local.h`:
+  `TRACKER_BATTERY_TYPE` = `"none"`, `"liion_usb"`, `"liion_solar"`, `"lead_acid_12v"` or
+  `"agm_gel_12v"`. Each flavour bundles sensing pins, ADC calibration, OCV curve, charging
+  detection and low-battery policy; advanced overrides can replace individual values.
+- Measurement uses `esp_adc` oneshot with curve-fitting calibration, 15 averaged samples and the
+  configured multiplier. Output is battery voltage (mV) and OCV percentage via full segment
+  interpolation then one truncation (Meshtastic 2.7.26 behavior).
+- `"none"`: no battery measurement, charging latch, low-battery protection or battery telemetry;
+  normal timer deep sleep (USB 5 V adapter, power bank or bench). PC USB-host console debug hold
+  remains separate.
+- `"liion_usb"`: Heltec V4 on-board 1S Li-ion/LiPo on GPIO1 / ADC1_CH0, divider enable ADC_CTRL
+  GPIO37 active high driven only while sampling, 2.5 dB attenuation, multiplier
+  `4.9 * 1.045 = 5.1205`; 11-point OCV table (4190, 4050, 3990, 3890, 3800, 3720, 3630, 3530,
+  3420, 3300, 3100 mV), linearly interpolated. Absent floor 2600 mV (Heltec with no battery reads
+  ~2200 mV).
+- `"liion_solar"`: same 1S Li-ion hardware and OCV table, for a panel on the Heltec V4 SH1.25-2P
+  solar input (the board charger charges the JST Li-ion; the MCU sees only VBAT). Absent detection
+  is disabled so deep discharge is treated as low battery and can recover. Solar panel voltage
+  must match the V4 solar input (5 V-class; not a 12 V panel).
+- `"lead_acid_12v"`: external divider on GPIO6 / ADC1_CH5, no control pin, 2.5 dB attenuation,
+  multiplier 16.44 (calibrated); 11-point flooded/wet-cell OCV table (12650, 12570, 12490, 12410,
+  12320, 12240, 12170, 12100, 12020, 11960, 11890 mV); charging enter > 13.2 V / exit < 13.0 V;
+  absent floor 6000 mV.
+- `"agm_gel_12v"`: same 12 V divider hardware; generic AGM/gel approximation 12850, 12750, 12650,
+  12540, 12420, 12300, 12180, 12060, 11960, 11880, 11800 mV (anchored to marine AGM/gel charts:
+  100 % ~12.85 V, 75 % ~12.6 V, 50 % ~12.3 V, 25 % ~12.0 V, 0 % ~11.8 V; manufacturer-specific
+  curves vary and are overridden). Charging 13.2/13.0 V; absent floor 6000 mV.
+- Charging detection is a voltage latch in RTC memory with hysteresis, used only while enabled:
+  - 12 V flooded/AGM/gel profiles: enter > 13.2 V, exit < 13.0 V (works with charger/alternator);
+  - 1S Li-ion profiles: disabled by default (0/0), because a Li-ion charger clamps at 4.2 V which
+    is also a full cell's resting voltage; firmware/board expose no VBUS or charger-status signal
+    on Heltec V4. Advanced override can set thresholds;
+  - latch updates only from fresh voltage samples and is reset on non-deep-sleep resets. When
+    disabled the latch is forced false.
+- Absent battery (valid reading below the profile's absent floor): skip battery telemetry and
+  low-battery protection, clear latch/count, and run normal timer cycles (no stay-awake loop).
+  This handles USB-powered boards with no battery without false low-battery sleep; voltage alone
+  cannot distinguish no battery from severe over-discharge.
+- Advanced overrides (normally unset): ADC multiplier, GPIO/channel/control/attenuation, custom
+  OCV table/points, charging enter/exit, absent floor, recheck interval, confirm count/delay.
 
 ### FR-6 — Wake interval
-After the cycle, the next deep-sleep interval is:
-- 300 s if the charging latch is set, or if the distance between this valid fix and the last transmitted position exceeds the movement threshold (default 100 m);
+After a normal cycle, the next deep-sleep interval is:
+- 300 s if the charging latch is enabled and set, or if the distance between this valid fix and
+  the last transmitted position exceeds the movement threshold (default 100 m);
 - 900 s otherwise.
+- Charging-based fast interval is active for the 12 V flooded/AGM/gel profiles by default; for
+  1S Li-ion profiles charging detection is off by default, so only movement triggers fast mode.
 - The movement reference is updated on every valid transmitted position.
 - With no valid fix, only the charging state decides the interval.
 
-### FR-7 — Low-battery protection (permanent sleep at 0 %)
-- 0 % is the last point of the configured OCV table: low-battery cutoff defaults to 3100 mV
-  (Li-ion/LiPo) and is 11890 mV with the 12 V lead-acid override (`TRACKER_BATTERY_LOW_BATT_MV`).
-- Debounce against transient sags (e.g. engine cranking): at the first low reading skip GNSS and transmissions and re-sample after 60 s; repeat up to 3 times (initial sample + three re-checks, ~3 min).
-- Any sample at or above `low_batt_mv` cancels the confirmation and returns to normal operation.
-- If all confirmation samples stay below `low_batt_mv`, enter permanent deep sleep: `esp_deep_sleep_start()` with no timer wakeup enabled. GNSS is powered down (VGNSS high), the SX1262 is put to sleep, the FEM is disabled and BLE is off.
-- Permanent sleep has no timed re-check and no resume threshold; only a hardware reset or power cycle wakes the device. If reset while the battery is still low, the debounce runs again and the device returns to permanent sleep.
-- Configurable parameters and defaults: `low_batt_mv = 3100` (12 V override 11890), `confirm_count = 3`, `confirm_delay_s = 60`. When `TRACKER_BATTERY_ENABLE` is 0, low-battery protection is disabled.
-- Complete power-off is not possible on the Heltec V4 in this setup (the always-on 5 V supply has no software-controlled main rail); permanent deep sleep is the lowest-power state available.
+### FR-7 — Low-battery protection (recoverable sleep by default)
+- Low-battery cutoff is profile-driven by `TRACKER_BATTERY_LOW_BATT_PCT` (0–95 %): default 0 %
+  for Li-ion (3100 mV) and 25 % for flooded lead-acid (12060 mV) and AGM/gel (12010 mV), derived
+  from the active OCV table (including custom tables) with a recovery threshold 5 percentage
+  points higher (Li-ion 3200 mV, flooded 12100 mV, AGM/gel 12060 mV). Configuration rejects
+  out-of-range percentages, zero recheck interval and recovery at or above charging exit when
+  charging detection is enabled.
+- Debounce against transient sags (e.g. engine cranking): at the first low reading skip GNSS and
+  transmissions and re-sample after 60 s; repeat up to 3 times (initial sample + three re-checks,
+  ~3 min). Any sample at or above cutoff during this confirmation cancels and returns to normal.
+- On confirmed low:
+  - default (`TRACKER_BATTERY_HARD_OFF 0`): enter recoverable hibernation: deep sleep with GNSS
+    powered down (VGNSS high), SX1262 sleep, FEM disabled and BLE off, waking every
+    `TRACKER_BATTERY_RECHECK_S` (default 3600 s) only to sample the battery. While below recovery,
+    stay hibernating without GNSS/TX/telemetry; at or above recovery, clear the state and run a
+    normal cycle (cold GNSS timeout). A failed measurement while confirming or hibernating keeps
+    the state and never resumes GNSS/TX on unknown voltage.
+  - `TRACKER_BATTERY_HARD_OFF 1`: permanent deep sleep with no wakeup source, until hardware
+    reset or power cycle (the previous behavior). This is deep sleep, not removal of the 5 V rail.
+- Battery-absent handling or a connected PC USB host (debug mode) overrides low-battery state:
+  absent clears the state and continues normal timed cycles; PC host debug clears the state,
+  ignores low-battery protection and holds the console awake.
+- Reset while the battery is still low repeats the debounce and returns to the low-power path.
+- Confirmed-low and hibernating paths never open the BLE OTA window (`normal_cycle` false).
+- Complete power-off is not possible on the Heltec V4 in this setup (the always-on 5 V supply has
+  no software-controlled main rail); deep sleep is the lowest-power state available.
 
 ### FR-8 — Cold-boot BLE OTA window
 - A cold boot is only a power-on reset or an external reset-pin reset: `esp_reset_reason()` is `ESP_RST_POWERON` or `ESP_RST_EXT`.
@@ -104,7 +145,7 @@ After the cycle, the next deep-sleep interval is:
 - OTA component: `espressif/ble_ota` 0.1.18 vendored in `components/ble_ota` with local authenticated-pairing patches (`components/ble_ota/PATCHES.md`); fallback `espressif/esp_ota_service` if needed; no custom phone app.
 
 ### FR-10 — Configuration
-- All tracker settings live in files under `config/` in the project and are compiled into the firmware image (no menuconfig, no NVS-stored tracker configuration): channel name and PSK, LoRa region label and modem settings/frequency, hop limit, TX power, node number, long/short name, wake intervals, movement threshold, battery enable/GPIO/ADC channel/attenuation/multiplier/OCV table, charging thresholds, low-battery thresholds/confirmation, OTA window, progress timeout and OTA passkey, GNSS timeout and GNSS power strategy.
+- All tracker settings live in files under `config/` in the project and are compiled into the firmware image (no menuconfig, no NVS-stored tracker configuration): channel name and PSK, LoRa region label and modem settings/frequency, hop limit, TX power, node number, long/short name, wake intervals, movement threshold, battery flavour (`TRACKER_BATTERY_TYPE`: none/Li-ion USB/Li-ion solar/lead-acid/AGM-gel) with optional low-battery percentage and hard-off toggle plus advanced overrides, OTA window, progress timeout and OTA passkey, GNSS timeout and GNSS power strategy.
 - Defaults: those in section 5. `config/tracker_local.h` (gitignored; copied from `config/tracker_local.example.h`) holds all settings including channel name and PSK (hex or Meshtastic base64); it is compiled into the firmware and never logged or committed.
 - Reconfiguring: edit the config file(s), rebuild, and flash or OTA the new image. No NVS erase or reset sequence is required.
 - The `nvs` partition (0x9000, 0x5000) remains reserved for ESP-IDF/BLE internal data; it is not used for tracker settings.
@@ -154,8 +195,8 @@ From the Meshtastic `heltec_v4` variant and `diy/heltec_v4_12v/variant.h` (uncha
 
 | Function | Value |
 |---|---|
-| Battery ADC | Default Li-ion: GPIO1 / ADC1_CH0, ADC_CTRL enable GPIO37 active high, attenuation 2.5 dB, multiplier 5.1205, filtered. 12 V override: GPIO6 / ADC1_CH5, no control pin, multiplier 16.44 |
-| Battery chemistry | Default Li-ion/LiPo OCV 4190..3100 mV; 12 V override 55 Ah lead-acid OCV 12650..11890 mV (both as in FR-5) |
+| Battery ADC | Li-ion profiles: GPIO1 / ADC1_CH0, ADC_CTRL enable GPIO37 active high, attenuation 2.5 dB, multiplier 5.1205, filtered. 12 V profiles: GPIO6 / ADC1_CH5, no control pin, multiplier 16.44 |
+| Battery chemistry | Flavours: Li-ion/LiPo OCV 4190..3100 mV; flooded lead-acid 12650..11890 mV; generic AGM/gel 12850..11800 mV (FR-5). Heltec V4 solar input SH1.25-2P charges the JST 1S Li-ion only (board hardware) |
 | Battery divider | Default on-board lithium divider. 12 V override: 1 MΩ + 510 kΩ over 100 kΩ (nominal 16.1:1), 100 nF, clamp diodes; always connected, ~7.8 µA at 12.6 V |
 | Supply | Always-on 12 V cigarette-socket USB charger → Heltec 5 V (out of scope for power optimisation) |
 | SX1262 | CS 8, SCK 9, MOSI 10, MISO 11, RST 12, BUSY 13, DIO1 14; DIO2 as RF switch; DIO3 TCXO 1.8 V |
@@ -173,12 +214,13 @@ The OLED is not used in normal operation. The RF FEM power and mode pins must be
 | Default wake interval | 900 s |
 | Fast wake interval | 300 s |
 | Movement threshold | 100 m |
-| Battery sensing | Enabled by default: GPIO1 / ADC1_CH0, ADC_CTRL GPIO37 active high, 2.5 dB atten, multiplier 5.1205, 11-point Li-ion OCV 4190..3100 mV |
-| Battery disabled | `TRACKER_BATTERY_ENABLE 0`: no measurement, telemetry, charging latch or low-battery protection |
-| Charging enter / exit | Default > 4.2 V / < 4.1 V (12 V override: > 13.2 V / < 13.0 V) |
-| Low-battery cutoff | Default < 3100 mV (OCV 0 %); 12 V override < 11890 mV (11.89 V) |
+| Battery flavour | `TRACKER_BATTERY_TYPE "liion_usb"` (template default); choices `"none"`, `"liion_usb"`, `"liion_solar"`, `"lead_acid_12v"`, `"agm_gel_12v"` |
+| Battery sensing | Li-ion: GPIO1 / ADC1_CH0, ADC_CTRL GPIO37 active high, 2.5 dB atten, multiplier 5.1205, 11-point Li-ion OCV 4190..3100 mV. 12 V: GPIO6 / ADC1_CH5, 2.5 dB atten, multiplier 16.44, flooded 12650..11890 mV or AGM/gel 12850..11800 mV |
+| Battery none | `"none"`: no measurement, telemetry, charging latch or low-battery protection; normal timer deep sleep |
+| Charging enter / exit | 12 V flooded/AGM/gel profiles > 13.2 V / < 13.0 V; 1S Li-ion profiles disabled (0/0) |
+| Low-battery cutoff | Li-ion 0 % = 3100 mV (recovery 3200 mV); flooded 25 % = 12060 mV (recovery 12100 mV); AGM/gel 25 % = 12010 mV (recovery 12060 mV); overridable via `TRACKER_BATTERY_LOW_BATT_PCT` 0–95 |
 | Low-battery confirmation | `confirm_count` 3, `confirm_delay_s` 60; any sample >= cutoff cancels |
-| Low-battery result | permanent deep sleep, no timer wakeup; reset or power cycle only |
+| Low-battery result | Recoverable deep sleep with hourly battery recheck (`TRACKER_BATTERY_RECHECK_S` 3600), resume at recovery threshold; `TRACKER_BATTERY_HARD_OFF 1` selects permanent no-wakeup sleep until reset/power cycle |
 | BLE OTA window | 300 s, cold boot only (`ESP_RST_POWERON` / `ESP_RST_EXT`) |
 | OTA progress timeout | 60 s without data; session aborts (`esp_ota_abort`) |
 | GNSS fix timeout | 60 s (90 s cold) |
@@ -210,7 +252,9 @@ Broadcast packet on the private channel, all multi-byte fields little-endian:
 
 - Bench: deep-sleep and average current measurement over ≥ 24 h; GNSS hot/cold fix timing and both power strategies; charging latch checked with a bench supply (13.2 V / 13.0 V thresholds); GPIO hold keeps the L76K in the chosen state across deep sleep.
 - Reset matrix: power-on and reset-pin boot advertise BLE for 300 s; timer wake, `esp_restart()`, task watchdog and brownout do not enable BLE; a pending OTA image confirms after the first successful normal cycle or rolls back.
-- Low-battery: below 11.89 V the initial sample plus three 60 s re-checks skip GNSS/TX; a transient recovery cancels confirmation; persistent low enters permanent deep sleep with no timer wake, GNSS/FEM/radio/BLE off; hardware reset with voltage restored resumes operation.
+- Battery profiles: each flavour selects the documented pins/ADC/OCV/policy; custom override order (profile → overrides → OCV validation → threshold derivation) covered by host tests; AGM/gel curve points and derived 25 %/30 % thresholds tested; Li-ion 0 %/5 % thresholds tested.
+- Low-battery: below cutoff the initial sample plus three 60 s re-checks skip GNSS/TX; transient recovery cancels confirmation; persistent low enters hibernating deep sleep (GNSS/FEM/radio/BLE off, no TX) with hourly voltage-only rechecks; recovery at/above the +5 % threshold resumes a normal cycle using the cold GNSS timeout; failed measurement during confirm/hibernate never resumes TX; `HARD_OFF=1` has no timer wake; absent battery and PC USB host override paths behave as specified; hardware reset with voltage restored resumes operation.
+- Absent/USB: a Heltec V4 with no JST battery on 5 V USB reads ~2200 mV and is treated as absent (Li-ion USB floor 2600 mV): no telemetry/protection, normal timer cycles; 12 V divider with no battery reads 0 V and is absent below 6000 mV; PC USB host debug holds the console awake and ignores low-battery protection; a dumb 5 V supply/power bank does not trigger debug hold.
 - On air: a Meshtastic 2.7.26 receiver gets position and telemetry from the tracker on the private channel; Home Assistant device tracker and battery sensors update; captured frame compared with the 2.7.26 spec including `relay_node = node & 0xFF`, and packet IDs differ across reset cycles.
 - OTA: official ESP BLE OTA Android app prompts for the 6-digit PIN via Android's system pairing dialog and flashes a new `.bin` inside the cold-boot window; wrong/cancelled PIN and unauthenticated characteristic/CCCD access are rejected; reconnect prompts again; no PIN appears in logs; disconnect mid-transfer aborts within the progress timeout, keeps the previous image bootable, stops BLE and reaches deep sleep; failed image rolls back; the new image runs with its compiled-in configuration and NVS is untouched; timer wake confirms BLE stays off.
 - No valid configuration: with a valid OTA passkey the node never transmits but a cold boot still offers authenticated BLE OTA; with an invalid OTA passkey BLE is not initialized (normal tracking still runs if ordinary config is valid; otherwise USB recovery is required); a timer wake reaches deep sleep.

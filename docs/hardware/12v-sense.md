@@ -35,29 +35,43 @@ Divider = (R1 + R2) / R2 = (1.51 MΩ + 100 kΩ) / 100 kΩ = 16.1:1
   about 18 V for a meaningful measurement (1.12 V at GPIO6). The D2–D6 clamp limits the pin to
   roughly 2.2 V above that, but the measurement is no longer usable.
 
-The firmware default is Meshtastic's Heltec V4 lithium battery setup (GPIO1 / ADC1_CH0, divider
-enable GPIO37, multiplier 5.1205, Li-ion OCV 4190..3100 mV). This 12 V divider is an override;
-replace the `TRACKER_BATTERY_*` block in `config/tracker_local.h` with the values from the
-commented block in `config/tracker_local.example.h`:
+The firmware default is the `"liion_usb"` flavour (on-board Heltec V4 1S Li-ion: GPIO1 /
+ADC1_CH0, divider enable GPIO37, multiplier 5.1205, Li-ion OCV 4190..3100 mV). For the 12 V
+divider select one flavour in `config/tracker_local.h`:
 
 ```c
-#define TRACKER_BATTERY_ENABLE 1
-#define TRACKER_BATTERY_GPIO 6
-#define TRACKER_BATTERY_ADC_CHANNEL 5
-#define TRACKER_BATTERY_CTRL_GPIO -1
-#define TRACKER_BATTERY_CTRL_ACTIVE_HIGH 1
-#define TRACKER_BATTERY_ADC_ATTEN_DB 2.5f
-#define TRACKER_BATTERY_ADC_MULTIPLIER 16.44f
-#define TRACKER_BATTERY_OCV_POINTS 11
-#define TRACKER_BATTERY_OCV_MV 12650, 12570, 12490, 12410, 12320, 12240, 12170, 12100, 12020, 11960, 11890
-#define TRACKER_BATTERY_CHARGING_ENTER_MV 13200
-#define TRACKER_BATTERY_CHARGING_EXIT_MV 13000
-#define TRACKER_BATTERY_LOW_BATT_MV 11890
+#define TRACKER_BATTERY_TYPE "lead_acid_12v"   /* flooded/wet-cell */
+/* #define TRACKER_BATTERY_TYPE "agm_gel_12v" */ /* AGM or gel battery */
 ```
 
+The profile supplies GPIO6 / ADC1_CH5, no control pin, 2.5 dB attenuation, multiplier 16.44, the
+OCV table, charging thresholds (> 13.2 V enter / < 13.0 V exit), absent floor 6000 mV, and
+low-battery protection at 25 % SoC (cutoff 12.06 V flooded / 12.01 V AGM-gel; recovery 30 % =
+12.10 V / 12.06 V) with hourly recovery checks. The AGM/gel curve (12.85 V at 100 % down to
+11.80 V at 0 %) is a generic marine approximation; if the battery maker publishes a curve, override
+the table or use `TRACKER_BATTERY_LOW_BATT_PCT`. `"none"` disables battery sensing for a 5 V
+supply with no battery.
+
 The multiplier **16.44** is calibrated; the nominal resistor ratio is 16.1. If you use different
-resistors, recalculate the multiplier as `(R1a + R1b + R2) / R2` and update
-`TRACKER_BATTERY_ADC_MULTIPLIER`. Set `TRACKER_BATTERY_ENABLE` to 0 if no battery is fitted.
+resistors or calibration, recalculate `(R1a + R1b + R2) / R2` and set the advanced override
+`#define TRACKER_BATTERY_ADC_MULTIPLIER ...`. Other advanced overrides are documented in
+`config/tracker_local.example.h`.
+
+## Li-ion USB, solar and protection behaviour
+
+- `"liion_usb"`: 1S Li-ion on the JST connector charged from USB-C. Charging detection is disabled
+  by default because a Li-ion charger clamps at 4.2 V, equal to a full resting cell; firmware sees
+  only VBAT. Absent floor 2600 mV treats a missing battery on 5 V USB (Heltec reads ~2.2 V) as
+  external power: no telemetry/protection, normal timer cycles.
+- `"liion_solar"`: same cell with a 5 V-class panel on the Heltec V4 SH1.25-2P solar input. Solar
+  charging is board hardware; the MCU cannot distinguish it, so charging detection is off and
+  absent detection is disabled (deep discharge hibernates and rechecks hourly, allowing recovery).
+  Do not connect a 12 V panel; it cannot charge a 12 V AGM/lead-acid battery (use a separate 12 V
+  solar controller and the `"lead_acid_12v"`/`"agm_gel_12v"` profile).
+- Low-battery sleep default: after 4 low samples (~3 min) the tracker sleeps with GNSS/FEM/radio
+  and BLE off, rechecking the battery hourly and resuming at the +5 % recovery threshold. Set
+  `#define TRACKER_BATTERY_HARD_OFF 1` for permanent deep sleep until reset/power cycle instead.
+  Note this is deep sleep, not disconnection of the 5 V rail.
 
 ## Components (BOM)
 
@@ -128,9 +142,10 @@ All four copper tracks stay continuous; no track cuts are needed for this layout
 - **D7 is a silicon diode** and clamps negative voltages around −0.7 V. The ESP32 pin absolute
   maximum is −0.3 V; with R1 current limiting this is a practical compromise. A Schottky (e.g.
   BAT54) clamps lower. D7 can be omitted.
-- **Use the lead-acid OCV override.** The firmware defaults to a Li-ion/LiPo OCV table; with the
-  12 V divider, set `TRACKER_BATTERY_OCV_MV` to the lead-acid table shown above so the reported
-  percentage is meaningful.
+- **Select the right 12 V flavour.** The firmware defaults to `"liion_usb"`; with the 12 V divider
+  set `TRACKER_BATTERY_TYPE` to `"lead_acid_12v"` (flooded) or `"agm_gel_12v"` so the OCV curve
+  and protection thresholds match the battery. OCV voltage reflects rested state of charge only;
+  under charger/load it is approximate.
 - **GPIO6 is the OLED variant.** On the TFT variant GPIO6 may be used for something else.
 - The divider is permanently across the battery: about 7.8 µA.
 - The ADC is less linear at the top of its range; ESP32-S3 calibration and the multiplier mostly

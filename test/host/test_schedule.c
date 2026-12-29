@@ -131,9 +131,70 @@ static int test_low_batt(void)
     return 0;
 }
 
+static int test_low_batt_hibernate(void)
+{
+    const uint16_t cutoff = 12060;
+    const uint16_t recovery = 12100;
+    uint8_t count = 0;
+
+    /* Ordinary confirmation sequence: 3 confirmations, then the 4th low
+     * sample is the transition point the firmware turns into hibernation. */
+    for (int i = 0; i < 3; i++) {
+        CHECK(schedule_low_batt_step(12000, cutoff, 3, &count) == TRACKER_LOW_BATT_CONFIRM);
+        CHECK(count == (uint8_t)(i + 1));
+    }
+    CHECK(schedule_low_batt_step(12000, cutoff, 3, &count) == TRACKER_LOW_BATT_PERMANENT);
+    CHECK(count == 4);
+    CHECK(!schedule_low_batt_is_hibernating(count));
+
+    /* HARD_OFF=0: firmware marks hibernation instead of permanent sleep. */
+    schedule_low_batt_set_hibernating(&count);
+    CHECK(count == TRACKER_LOW_BATT_HIBERNATE);
+    CHECK(schedule_low_batt_is_hibernating(count));
+
+    /* Below cutoff stays hibernating. */
+    CHECK(schedule_low_batt_hibernate_step(11500, recovery, &count) ==
+          TRACKER_LOW_BATT_HIBERNATE_STAY);
+    CHECK(count == TRACKER_LOW_BATT_HIBERNATE);
+
+    /* Between cutoff and recovery still hibernates (hysteresis). */
+    CHECK(schedule_low_batt_hibernate_step(cutoff, recovery, &count) ==
+          TRACKER_LOW_BATT_HIBERNATE_STAY);
+    CHECK(schedule_low_batt_hibernate_step(recovery - 1, recovery, &count) ==
+          TRACKER_LOW_BATT_HIBERNATE_STAY);
+    CHECK(count == TRACKER_LOW_BATT_HIBERNATE);
+
+    /* Exact recovery threshold (>=) clears the marker. */
+    CHECK(schedule_low_batt_hibernate_step(recovery, recovery, &count) ==
+          TRACKER_LOW_BATT_HIBERNATE_RECOVER);
+    CHECK(count == 0);
+    CHECK(!schedule_low_batt_is_hibernating(count));
+
+    /* Above recovery also recovers. */
+    schedule_low_batt_set_hibernating(&count);
+    CHECK(schedule_low_batt_hibernate_step(12500, recovery, &count) ==
+          TRACKER_LOW_BATT_HIBERNATE_RECOVER);
+    CHECK(count == 0);
+
+    /* Step without marker reports NOT_SET and leaves the counter alone. */
+    count = 2;
+    CHECK(schedule_low_batt_hibernate_step(13000, recovery, &count) ==
+          TRACKER_LOW_BATT_HIBERNATE_NOT_SET);
+    CHECK(count == 2);
+    CHECK(schedule_low_batt_hibernate_step(13000, recovery, NULL) ==
+          TRACKER_LOW_BATT_HIBERNATE_NOT_SET);
+    schedule_low_batt_set_hibernating(NULL);
+
+    /* Absent/PC-debug override simply clears the counter. */
+    schedule_low_batt_set_hibernating(&count);
+    count = 0;
+    CHECK(!schedule_low_batt_is_hibernating(count));
+    return 0;
+}
+
 int main(void)
 {
-    if (test_distance() || test_interval() || test_low_batt()) {
+    if (test_distance() || test_interval() || test_low_batt() || test_low_batt_hibernate()) {
         return 1;
     }
     printf("test_schedule: PASS\n");

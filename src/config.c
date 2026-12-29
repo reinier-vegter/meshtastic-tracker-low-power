@@ -1,9 +1,57 @@
 #include "config.h"
+#include "battery_math.h"
+#include "battery_profile.h"
 #include "tracker_local.h"
 #include "esp_log.h"
 #include "string.h"
 
+#ifndef TRACKER_BATTERY_TYPE
+#error "Define TRACKER_BATTERY_TYPE in config/tracker_local.h (e.g. \"liion_usb\")"
+#endif
+#if defined(TRACKER_BATTERY_ENABLE)
+#error "TRACKER_BATTERY_ENABLE was replaced by TRACKER_BATTERY_TYPE (use \"none\" for no battery)"
+#endif
+#if defined(TRACKER_BATTERY_LOW_BATT_MV)
+#error "TRACKER_BATTERY_LOW_BATT_MV was replaced by TRACKER_BATTERY_LOW_BATT_PCT or the profile default"
+#endif
+
 static const char *TAG = "config";
+
+static bool battery_derive_thresholds(tracker_config_t *cfg)
+{
+    if (cfg->battery_low_batt_pct > 95) {
+        ESP_LOGE(TAG, "battery cutoff percent %u out of range (0-95)",
+                 (unsigned)cfg->battery_low_batt_pct);
+        return false;
+    }
+    if (cfg->ocv_points < 2 || cfg->ocv_points > TRACKER_OCV_POINTS_MAX) {
+        ESP_LOGE(TAG, "battery OCV table has invalid point count %u", (unsigned)cfg->ocv_points);
+        return false;
+    }
+    for (uint8_t i = 1; i < cfg->ocv_points; i++) {
+        if (cfg->ocv_mv[i - 1] <= cfg->ocv_mv[i]) {
+            ESP_LOGE(TAG, "battery OCV table must be strictly descending");
+            return false;
+        }
+    }
+    uint16_t cutoff = 0;
+    uint16_t recovery = 0;
+    if (!battery_ocv_mv_for_pct(cfg->battery_low_batt_pct, cfg->ocv_mv, cfg->ocv_points,
+                                &cutoff) ||
+        !battery_ocv_mv_for_pct((uint8_t)(cfg->battery_low_batt_pct + 5), cfg->ocv_mv,
+                                cfg->ocv_points, &recovery)) {
+        ESP_LOGE(TAG, "cannot derive battery thresholds from OCV table");
+        return false;
+    }
+    if (cutoff == 0 || recovery <= cutoff) {
+        ESP_LOGE(TAG, "invalid derived battery thresholds (%u/%u mV)", (unsigned)cutoff,
+                 (unsigned)recovery);
+        return false;
+    }
+    cfg->low_batt_mv = cutoff;
+    cfg->low_batt_recovery_mv = recovery;
+    return true;
+}
 
 static void copy_str(char *dst, size_t cap, const char *src)
 {
@@ -72,27 +120,96 @@ esp_err_t config_load(tracker_config_t *cfg)
     cfg->move_threshold_m = (uint32_t)(TRACKER_MOVE_THRESHOLD_M);
     cfg->nodeinfo_heartbeat_s = (uint32_t)(TRACKER_NODEINFO_HEARTBEAT_S);
 
-    cfg->battery_enabled = (TRACKER_BATTERY_ENABLE != 0);
-    cfg->battery_gpio = (uint8_t)(TRACKER_BATTERY_GPIO);
-    cfg->battery_adc_channel = (uint8_t)(TRACKER_BATTERY_ADC_CHANNEL);
-    cfg->battery_ctrl_gpio = (int8_t)(TRACKER_BATTERY_CTRL_GPIO);
-    cfg->battery_ctrl_active_high = (TRACKER_BATTERY_CTRL_ACTIVE_HIGH != 0);
-    cfg->battery_adc_atten_db = (float)(TRACKER_BATTERY_ADC_ATTEN_DB);
-    cfg->battery_adc_multiplier = (float)(TRACKER_BATTERY_ADC_MULTIPLIER);
+    esp_err_t battery_err = ESP_OK;
+    tracker_battery_profile_t battery_profile;
+    if (!battery_profile_load(TRACKER_BATTERY_TYPE, &battery_profile)) {
+        ESP_LOGE(TAG, "unknown TRACKER_BATTERY_TYPE '%s'", TRACKER_BATTERY_TYPE);
+        cfg->battery_enabled = false;
+        battery_err = ESP_ERR_INVALID_ARG;
+    } else {
+        cfg->battery_enabled = battery_profile.enabled;
+        cfg->battery_gpio = battery_profile.gpio;
+        cfg->battery_adc_channel = battery_profile.adc_channel;
+        cfg->battery_ctrl_gpio = battery_profile.ctrl_gpio;
+        cfg->battery_ctrl_active_high = battery_profile.ctrl_active_high;
+        cfg->battery_adc_atten_db = battery_profile.adc_atten_db;
+        cfg->battery_adc_multiplier = battery_profile.adc_multiplier;
+        cfg->ocv_points = battery_profile.ocv_points;
+        memcpy(cfg->ocv_mv, battery_profile.ocv_mv, sizeof(battery_profile.ocv_mv));
+        cfg->charging_enter_mv = battery_profile.charging_enter_mv;
+        cfg->charging_exit_mv = battery_profile.charging_exit_mv;
+        cfg->battery_absent_mv = battery_profile.absent_mv;
+        cfg->battery_low_batt_pct = battery_profile.low_batt_pct;
+        cfg->low_batt_hard_off = battery_profile.low_batt_hard_off;
+        cfg->low_batt_recheck_s = battery_profile.low_batt_recheck_s;
+        cfg->low_batt_confirm_count = battery_profile.low_batt_confirm_count;
+        cfg->low_batt_confirm_delay_s = battery_profile.low_batt_confirm_delay_s;
+
+        /* Optional advanced overrides; normally unset in tracker_local.h. */
+#ifdef TRACKER_BATTERY_GPIO
+        cfg->battery_gpio = (uint8_t)(TRACKER_BATTERY_GPIO);
+#endif
+#ifdef TRACKER_BATTERY_ADC_CHANNEL
+        cfg->battery_adc_channel = (uint8_t)(TRACKER_BATTERY_ADC_CHANNEL);
+#endif
+#ifdef TRACKER_BATTERY_CTRL_GPIO
+        cfg->battery_ctrl_gpio = (int8_t)(TRACKER_BATTERY_CTRL_GPIO);
+#endif
+#ifdef TRACKER_BATTERY_CTRL_ACTIVE_HIGH
+        cfg->battery_ctrl_active_high = (TRACKER_BATTERY_CTRL_ACTIVE_HIGH != 0);
+#endif
+#ifdef TRACKER_BATTERY_ADC_ATTEN_DB
+        cfg->battery_adc_atten_db = (float)(TRACKER_BATTERY_ADC_ATTEN_DB);
+#endif
+#ifdef TRACKER_BATTERY_ADC_MULTIPLIER
+        cfg->battery_adc_multiplier = (float)(TRACKER_BATTERY_ADC_MULTIPLIER);
+#endif
+#if defined(TRACKER_BATTERY_OCV_POINTS) && !defined(TRACKER_BATTERY_OCV_MV)
+#error "TRACKER_BATTERY_OCV_POINTS requires TRACKER_BATTERY_OCV_MV"
+#elif defined(TRACKER_BATTERY_OCV_MV) && !defined(TRACKER_BATTERY_OCV_POINTS)
+#error "TRACKER_BATTERY_OCV_MV requires TRACKER_BATTERY_OCV_POINTS"
+#elif defined(TRACKER_BATTERY_OCV_POINTS)
 #if TRACKER_BATTERY_OCV_POINTS > TRACKER_OCV_POINTS_MAX
 #error "TRACKER_BATTERY_OCV_POINTS exceeds TRACKER_OCV_POINTS_MAX"
 #endif
-    static const uint16_t battery_ocv[TRACKER_BATTERY_OCV_POINTS] = { TRACKER_BATTERY_OCV_MV };
-    cfg->ocv_points = (uint8_t)(TRACKER_BATTERY_OCV_POINTS);
-    memcpy(cfg->ocv_mv, battery_ocv, sizeof(battery_ocv));
+        static const uint16_t battery_ocv_override[TRACKER_BATTERY_OCV_POINTS] = {
+            TRACKER_BATTERY_OCV_MV
+        };
+        cfg->ocv_points = (uint8_t)(TRACKER_BATTERY_OCV_POINTS);
+        memcpy(cfg->ocv_mv, battery_ocv_override, sizeof(battery_ocv_override));
+#endif
+#ifdef TRACKER_BATTERY_CHARGING_ENTER_MV
+        cfg->charging_enter_mv = (uint16_t)(TRACKER_BATTERY_CHARGING_ENTER_MV);
+#endif
+#ifdef TRACKER_BATTERY_CHARGING_EXIT_MV
+        cfg->charging_exit_mv = (uint16_t)(TRACKER_BATTERY_CHARGING_EXIT_MV);
+#endif
+#ifdef TRACKER_BATTERY_ABSENT_MV
+        cfg->battery_absent_mv = (uint16_t)(TRACKER_BATTERY_ABSENT_MV);
+#endif
+#ifdef TRACKER_BATTERY_LOW_BATT_PCT
+        cfg->battery_low_batt_pct = (uint8_t)(TRACKER_BATTERY_LOW_BATT_PCT);
+#endif
+#ifdef TRACKER_BATTERY_HARD_OFF
+        cfg->low_batt_hard_off = (TRACKER_BATTERY_HARD_OFF != 0);
+#endif
+#ifdef TRACKER_BATTERY_RECHECK_S
+        cfg->low_batt_recheck_s = (uint32_t)(TRACKER_BATTERY_RECHECK_S);
+#endif
+#ifdef TRACKER_BATTERY_LOW_BATT_CONFIRM_COUNT
+        cfg->low_batt_confirm_count = (uint8_t)(TRACKER_BATTERY_LOW_BATT_CONFIRM_COUNT);
+#endif
+#ifdef TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S
+        cfg->low_batt_confirm_delay_s = (uint16_t)(TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S);
+#endif
 
-    cfg->charging_enter_mv = (uint16_t)(TRACKER_BATTERY_CHARGING_ENTER_MV);
-    cfg->charging_exit_mv = (uint16_t)(TRACKER_BATTERY_CHARGING_EXIT_MV);
-
-    cfg->battery_absent_mv = (uint16_t)(TRACKER_BATTERY_ABSENT_MV);
-    cfg->low_batt_mv = (uint16_t)(TRACKER_BATTERY_LOW_BATT_MV);
-    cfg->low_batt_confirm_count = (uint8_t)(TRACKER_BATTERY_LOW_BATT_CONFIRM_COUNT);
-    cfg->low_batt_confirm_delay_s = (uint16_t)(TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S);
+        cfg->battery_charging_detect =
+            (cfg->charging_enter_mv != 0 || cfg->charging_exit_mv != 0);
+        if (cfg->battery_enabled && !battery_derive_thresholds(cfg)) {
+            cfg->battery_enabled = false;
+            battery_err = ESP_ERR_INVALID_ARG;
+        }
+    }
 
     cfg->ota_window_s = (uint16_t)(TRACKER_OTA_WINDOW_S);
     cfg->ota_progress_timeout_s = (uint16_t)(TRACKER_OTA_PROGRESS_TIMEOUT_S);
@@ -106,6 +223,9 @@ esp_err_t config_load(tracker_config_t *cfg)
     if (psk_err != ESP_OK) {
         ESP_LOGE(TAG, "invalid TRACKER_CHANNEL_PSK (expected hex 2/32/64 digits or base64 1/16/32 bytes)");
         return psk_err;
+    }
+    if (battery_err != ESP_OK) {
+        return battery_err;
     }
     ESP_LOGI(TAG, "configuration loaded from compiled config");
     return ESP_OK;
@@ -205,10 +325,19 @@ bool config_is_valid(const tracker_config_t *cfg)
                 return false;
             }
         }
-        if (cfg->charging_exit_mv >= cfg->charging_enter_mv) {
+        if (cfg->battery_low_batt_pct > 95) {
             return false;
         }
-        if (cfg->low_batt_mv >= cfg->charging_exit_mv) {
+        if (cfg->low_batt_mv == 0 || cfg->low_batt_recovery_mv <= cfg->low_batt_mv) {
+            return false;
+        }
+        if (cfg->battery_charging_detect) {
+            if (cfg->charging_enter_mv == 0 || cfg->charging_exit_mv == 0 ||
+                cfg->charging_exit_mv >= cfg->charging_enter_mv ||
+                cfg->charging_exit_mv <= cfg->low_batt_recovery_mv) {
+                return false;
+            }
+        } else if (cfg->charging_enter_mv != 0 || cfg->charging_exit_mv != 0) {
             return false;
         }
         if (cfg->battery_absent_mv != 0 && cfg->battery_absent_mv >= cfg->low_batt_mv) {
@@ -217,7 +346,7 @@ bool config_is_valid(const tracker_config_t *cfg)
         if (cfg->low_batt_confirm_count > 10) {
             return false;
         }
-        if (cfg->low_batt_confirm_delay_s == 0) {
+        if (cfg->low_batt_confirm_delay_s == 0 || cfg->low_batt_recheck_s == 0) {
             return false;
         }
     }

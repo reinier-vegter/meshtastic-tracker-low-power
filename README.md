@@ -10,13 +10,23 @@ Specification: [`REQUIREMENTS.md`](REQUIREMENTS.md). Design and verification gap
 ## Hardware assumptions
 
 - Heltec WiFi LoRa 32 V4 (16 MB flash), powered from a 5 V supply.
-- Battery sense defaults to Meshtastic's Heltec V4 lithium setup: GPIO1 / ADC1_CH0, divider enable
-  GPIO37 (active high, driven only while sampling), 2.5 dB attenuation, curve-fit calibration,
-  multiplier 5.1205 (`4.9 * 1.045`), 11-point Li-ion OCV table 4190 mV = 100 % down to 3100 mV =
-  0 %. Set `TRACKER_BATTERY_ENABLE` to 0 for a board without a battery (skips measurement,
-  telemetry and low-battery protection). All battery pins and voltage levels live in
-  `config/tracker_local.h`; the 12 V lead-acid divider override is kept as a commented block in
-  `config/tracker_local.example.h` and documented below.
+- Battery support is chosen with one flavour in `config/tracker_local.h`:
+  `#define TRACKER_BATTERY_TYPE "liion_usb"` (also `"none"`, `"liion_solar"`,
+  `"lead_acid_12v"`, `"agm_gel_12v"`). Profiles bundle the sensing pins/calibration, OCV curve,
+  charging detection and low-battery policy; optional simple toggles (`TRACKER_BATTERY_LOW_BATT_PCT`,
+  `TRACKER_BATTERY_HARD_OFF`) and documented advanced overrides are available.
+  - `liion_usb` (Heltec default): GPIO1 / ADC1_CH0, divider enable GPIO37 active high (driven only
+    while sampling), 2.5 dB attenuation, curve-fit calibration, multiplier 5.1205 (`4.9 * 1.045`),
+    Li-ion OCV 4190..3100 mV.
+  - `liion_solar`: same 1S Li-ion cell on the V4 SH1.25-2P solar input (5 V-class panel; solar
+    charging is board hardware, the MCU sees only VBAT); absent detection disabled so deep
+    discharge can recover.
+  - `lead_acid_12v`: 12 V flooded battery on the external divider (GPIO6 / ADC1_CH5), multiplier
+    16.44, OCV 12650..11890 mV, charging 13.2/13.0 V, low-battery sleep at 25 %.
+  - `agm_gel_12v`: same divider, generic AGM/gel curve 12850..11800 mV, low-battery sleep at 25 %.
+  - `none`: no sensing, telemetry or protection (USB 5 V adapter, power bank or bench).
+  Every rechargeable profile sleeps at its cutoff and rechecks the battery hourly by default
+  (`TRACKER_BATTERY_HARD_OFF 1` selects permanent deep sleep until reset instead).
 - GNSS L76K UART1 9600: ESP TX GPIO38, ESP RX GPIO39; VGNSS GPIO34 (active low), standby/wake GPIO40,
   reset GPIO42; strategies `standby` (hot start, default; L76K WAKEUP low = standby, ~20 µA
   datasheet) or `power-down` (VGNSS off, cold start). The Heltec V4 GNSS kit uses this same L76K
@@ -56,11 +66,12 @@ The 12 V battery is measured with a passive 16.1:1 divider feeding GPIO6 (ADC1_C
 | MCU | Heltec WiFi LoRa 32 V4 OLED | 3.3 V logic |
 
 Battery+ → F1 → R1a + R1b → GPIO6, with R2 (and C1, D2–D6) from GPIO6 to GND. Battery−, charger,
-sense circuit and Heltec share one GND. This is an override of the default LiPo battery config:
-use the commented 12 V battery block in `config/tracker_local.example.h` (GPIO6 / ADC1_CH5,
-`TRACKER_BATTERY_CTRL_GPIO -1`, multiplier `16.44`, lead-acid OCV 12650..11890 mV, thresholds
-13200/13000/11890 mV). No TVS or reverse-polarity protection is included — see the hardware notes
-before installing.
+sense circuit and Heltec share one GND. Select `#define TRACKER_BATTERY_TYPE "lead_acid_12v"` or
+`"agm_gel_12v"` in `config/tracker_local.h`; the profile supplies GPIO6 / ADC1_CH5, multiplier
+`16.44`, calibrated 2.5 dB ADC, OCV curve, charging 13.2/13.0 V and 25 % low-battery cutoff (with
+30 % recovery). Use `TRACKER_BATTERY_ADC_MULTIPLIER` only if you need to recalibrate the divider.
+No TVS or reverse-polarity protection is included — see `docs/hardware/12v-sense.md` before
+installing.
 
 ## Build
 
@@ -70,7 +81,7 @@ Core on Python 3.15 that the pioarduino builder rejects):
 ```bash
 export PATH="$HOME/.venvs/pioarduino/bin:$PATH"
 pio run -e heltec_v4          # build; ESP-IDF 5.5.5 via pioarduino 55.03.312
-bash test/host/test.sh        # host unit tests (8 suites; mesh_frame needs OpenSSL libcrypto)
+bash test/host/test.sh        # host unit tests (11 suites; mesh_frame needs OpenSSL libcrypto)
 pio run -e heltec_v4 -t size  # size report
 ```
 
@@ -80,12 +91,13 @@ Output: `.pio/build/heltec_v4/firmware.bin` (OTA image) and `firmware.factory.bi
 VS Code tasks in `.vscode/tasks.json` prepend `~/.venvs/pioarduino/bin` to PATH automatically:
 `Tracker: Build`, `Upload`, `Monitor`, `Upload + Monitor`, `Host tests`, `Size`.
 The console is the ESP32-S3 native USB Serial/JTAG port (`/dev/ttyACM*`). `monitor_dtr = 0` and
-`monitor_rts = 0` keep the monitor from resetting the chip or holding GPIO0 low. While a USB host
-is connected the firmware runs in debug mode: it logs to the console, ignores the low-battery
-cutoff (the 12 V divider reads 0 V with USB-only bench power) and stays awake instead of entering
-deep sleep, so the port stays available. Unplugging USB (or removing the host) lets it sleep
-normally; on battery-only power, deep sleep still disables the USB peripheral until the next reset
-or power cycle. After changing `sdkconfig.defaults`, delete `sdkconfig.heltec_v4` and
+`monitor_rts = 0` keep the monitor from resetting the chip or holding GPIO0 low. While a USB data
+host (PC) is connected the firmware runs in debug mode: it logs to the console, clears/ignores
+low-battery protection and stays awake instead of entering deep sleep, so the port stays
+available. Dumb 5 V supplies, power banks and the solar input do not trigger this hold; a missing
+battery on 5 V is handled by the profile's absent floor (skip telemetry/protection, normal timer
+cycles). Unplugging USB (or removing the host) lets it sleep normally; on battery-only power,
+deep sleep still disables the USB peripheral until the next reset or power cycle. After changing `sdkconfig.defaults`, delete `sdkconfig.heltec_v4` and
 `.pio/build/heltec_v4` so the SDK config and CMake build regenerate from clean defaults.
 
 ## Configuration
@@ -96,11 +108,9 @@ and no tracker configuration in NVS.
 - **`config/tracker_local.h`** — local, gitignored copy of the configuration (start from
   `config/tracker_local.example.h`). It holds everything: channel name and PSK (hex: 2/32/64
   digits, or Meshtastic-app base64 decoding to 1/16/32 bytes), frequency/modem settings, hop limit,
-  TX power, node number/names, wake intervals, movement threshold, battery enable/GPIO/ADC
-  channel/control pin/attenuation/multiplier/OCV table, charging/low-battery thresholds and
-  `TRACKER_BATTERY_ABSENT_MV` (below this voltage the battery is treated as absent/USB bench
-  power: no low-battery cutoff, no telemetry and the tracker stays awake; 0 disables; must be
-  below the low-battery cutoff), OTA
+  TX power, node number/names, wake intervals, movement threshold, battery flavour
+  `TRACKER_BATTERY_TYPE` with optional `TRACKER_BATTERY_LOW_BATT_PCT` / `TRACKER_BATTERY_HARD_OFF`
+  and advanced battery overrides, OTA
   window/progress timeout, GNSS timeouts/strategy, FEM selection. Never commit it (the PSK is
   inside); it is compiled into the app image. The template's LoRa defaults are EU_868,
   BW 62.5 kHz / UI "62 kHz", SF 7, CR 5, frequency override 869.618 MHz, hop limit 3,
@@ -181,27 +191,36 @@ BLE OTA window.
 
 ## Wake cycle behavior
 
-1. Battery sample (15-sample average) updates the charging latch (enter > 13.2 V, exit < 13.0 V).
-2. Battery below `TRACKER_BATTERY_ABSENT_MV` (6000 mV for the 12 V divider): treat the battery as
-   absent, assume USB power and stay awake instead of sleeping; telemetry is skipped.
-   Otherwise low battery (< 11.89 V): skip GNSS/TX and retry after 60 s; after the initial sample plus three low
-   re-checks (4 consecutive low samples), enter permanent deep sleep with no timer wakeup, GNSS/FEM/radio
-   off, until a reset/power cycle. Any sample >= 11.89 V cancels the sequence and runs a normal cycle.
+1. Battery sample (15-sample average). The selected profile supplies OCV, absent floor, low-battery
+   cutoff/recovery and charging thresholds; the charging latch updates only when the profile
+   enables charging detection (12 V flooded/AGM/gel; disabled by default for 1S Li-ion).
+2. Below the profile's absent floor (2600 mV Li-ion USB, 6000 mV 12 V; disabled for solar/none):
+   skip telemetry and protection, clear low-battery state, continue normal timer cycles. On a PC
+   USB host the separate debug mode ignores low-battery protection and holds the console awake.
+   Otherwise low battery (< cutoff): skip GNSS/TX and retry after 60 s; after the initial sample
+   plus three low re-checks (4 consecutive low samples), clear the count and enter low-battery deep
+   sleep with GNSS/FEM/radio/BLE off and hourly battery-only rechecks. Readings between cutoff and
+   recovery stay asleep; at/above recovery (cutoff + 5 % SoC) a normal cycle resumes with the cold
+   GNSS timeout. `TRACKER_BATTERY_HARD_OFF 1` makes the confirmed-low sleep permanent instead
+   (no timer wakeup until reset/power cycle). A failed measurement while confirming/hibernating
+   stays low-power; any sample >= cutoff cancels only the confirmation phase.
 3. GNSS fix with timeout (60 s hot / 90 s cold; power-down strategy always uses the cold timeout,
-   and a wake recovering after a low-battery confirmation or invalid-config cycle that powered VGNSS
+   and a wake recovering after a low-battery/hibernate or invalid-config cycle that powered VGNSS
    off also uses the cold timeout).
 4. Send NodeInfo (cold boot + configurable RTC-uptime heartbeat, default 24 h), Position if a valid
-   fix exists, Telemetry every cycle if the battery measurement succeeded. All packets are broadcast
-   on the configured private channel with the configured hop limit, `want_ack=0`, `via_mqtt=0`.
+   fix exists, Telemetry every normal cycle if the battery measurement succeeded and is not absent.
+   All packets are broadcast on the configured private channel with the configured hop limit,
+   `want_ack=0`, `via_mqtt=0`.
 5. Movement reference (last transmitted valid position) updates only after a successful Position TX.
-6. Sleep interval: 300 s when charging or moved > 100 m from the reference; otherwise 900 s. No fix
-   uses the charging latch only. Every timer wake runs the same single cycle; there are no other tasks.
+6. Sleep interval: 300 s when charging detection is enabled and latched, or moved > 100 m from the
+   reference; otherwise 900 s. No fix uses the charging latch only. Every timer wake runs the same
+   single cycle; there are no other tasks.
 
 ## Files
 
 - `config/`: `tracker_local.h` (gitignored local config incl. PSK and node identity),
   `tracker_local.example.h` (repo template with placeholders).
-- `src/`: `main.c`, `config.c/.h`, `state.c/.h`, `battery.c/.h`, `battery_math.c/.h`, `schedule.c/.h`,
+- `src/`: `main.c`, `config.c/.h`, `state.c/.h`, `battery.c/.h`, `battery_math.c/.h`, `battery_profile.c/.h`, `schedule.c/.h`,
   `gnss.c/.h`, `gnss_parse.c/.h`, `radio.cpp/.h`, `fem_power.c/.h`, `mesh_format.c/.h`,
   `mesh_payload.c/.h`, `mesh_frame.c/.h`, `mesh_tx.c/.h`, `ota.c/.h`, `idf_component.yml`.
 - `components/`: vendored `nanopb` 0.4.9.3, Meshtastic 2.7.26 generated protos (GPL-3.0), `minmea`

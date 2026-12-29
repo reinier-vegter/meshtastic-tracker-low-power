@@ -58,3 +58,28 @@ tracker_low_batt_action_t schedule_low_batt_step(uint16_t mv, uint16_t cutoff_mv
     }
     return (*count <= confirm_count) ? TRACKER_LOW_BATT_CONFIRM : TRACKER_LOW_BATT_PERMANENT;
 }
+
+bool schedule_low_batt_is_hibernating(uint8_t count)
+{
+    return count == TRACKER_LOW_BATT_HIBERNATE;
+}
+
+void schedule_low_batt_set_hibernating(uint8_t *count)
+{
+    if (count != NULL) {
+        *count = TRACKER_LOW_BATT_HIBERNATE;
+    }
+}
+
+tracker_low_batt_hibernate_action_t schedule_low_batt_hibernate_step(
+    uint16_t mv, uint16_t recovery_mv, uint8_t *count)
+{
+    if (count == NULL || *count != TRACKER_LOW_BATT_HIBERNATE) {
+        return TRACKER_LOW_BATT_HIBERNATE_NOT_SET;
+    }
+    if (mv >= recovery_mv) {
+        *count = 0;
+        return TRACKER_LOW_BATT_HIBERNATE_RECOVER;
+    }
+    return TRACKER_LOW_BATT_HIBERNATE_STAY;
+}

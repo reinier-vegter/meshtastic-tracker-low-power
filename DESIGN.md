@@ -1,7 +1,7 @@
 # Low-power Meshtastic GPS tracker firmware — Implementation design
 
 Status: approved for implementation (2026-12-27); requirements in `REQUIREMENTS.md` (updated with the FR-7/FR-8 corrections and decisions below).
-Target: Heltec WiFi LoRa 32 V4 (ESP32-S3, SX1262 + FEM, 16 MB flash, L76K GNSS), battery sensing configurable (default Meshtastic Heltec V4 lithium setup on GPIO1/ADC1_CH0; 12 V lead-acid divider override on GPIO6/ADC1_CH5).
+Target: Heltec WiFi LoRa 32 V4 (ESP32-S3, SX1262 + FEM, 16 MB flash, L76K GNSS), battery/power flavour selected in config (`none`, `liion_usb`, `liion_solar`, `lead_acid_12v`, `agm_gel_12v`): default Meshtastic Heltec V4 lithium setup on GPIO1/ADC1_CH0; 12 V flooded/AGM-gel divider profiles on GPIO6/ADC1_CH5.
 
 ## 1. Approach and recorded decisions
 
@@ -9,11 +9,12 @@ Standalone ESP-IDF application built with PlatformIO, reusing existing libraries
 
 Decisions (user-approved):
 - **Protobuf**: vendor nanopb 0.4.9.x + the Meshtastic 2.7.26 generated nanopb files. GPL-3.0 obligations apply if the firmware is ever distributed; private use carries none.
-- **Configuration (updated 2026-12-27 at user request)**: all settings are compiled into the firmware from `config/tracker_local.h` (gitignored, copied from repo template `config/tracker_local.example.h`): tunables (sleep intervals, charge/low-battery thresholds, OTA window, GNSS, LoRa/channel settings, node identity) plus channel name and PSK. There is no menuconfig step and no tracker config in NVS. Reconfigure by editing the file, rebuilding and flashing/OTA. The NVS partition stays reserved for ESP-IDF/BLE internals and is never erased by the firmware.
+- **Configuration (updated 2026-12-27 at user request, battery profiles 2026-12-29)**: all settings are compiled into the firmware from `config/tracker_local.h` (gitignored, copied from repo template `config/tracker_local.example.h`): tunables (sleep intervals, battery flavour/toggles/overrides, OTA window, GNSS, LoRa/channel settings, node identity) plus channel name and PSK. There is no menuconfig step and no tracker config in NVS. Reconfigure by editing the file, rebuilding and flashing/OTA. The NVS partition stays reserved for ESP-IDF/BLE internals and is never erased by the firmware.
 - **OTA**: Espressif `espressif/ble_ota` 0.1.18 NimBLE profile (vendored in `components/ble_ota` with authenticated-pairing patches) for the official ESP BLE OTA Android/iOS app; BLE pairing requires a compiled-in 6-digit static passkey; no Meshtastic phone API, no custom phone app.
 - **BLE gate**: 300 s window only when `esp_reset_reason()` is `ESP_RST_POWERON` or `ESP_RST_EXT`.
-- **Charging latch**: enter > 13.2 V, exit < 13.0 V, retained in RTC memory.
-- **Low battery**: permanent deep sleep at 0 % per `REQUIREMENTS.md` FR-7.
+- **Battery profiles (2026-12-29)**: one config string `TRACKER_BATTERY_TYPE` selects `"none"`, `"liion_usb"`, `"liion_solar"`, `"lead_acid_12v"` or `"agm_gel_12v"`; profiles bundle pins/ADC/OCV/charging/absent/low-battery policy. Optional simple toggles `TRACKER_BATTERY_LOW_BATT_PCT` and `TRACKER_BATTERY_HARD_OFF`; advanced overrides apply after profile defaults and before threshold derivation. No LiFePO4 preset in this change (same mechanism can add it later).
+- **Charging latch**: voltage hysteresis in RTC memory; enabled by default only for 12 V flooded/AGM-gel (enter > 13.2 V, exit < 13.0 V). 1S Li-ion profiles disable charging detection by default (Li-ion charger CV equals full-cell OCV; Heltec V4 exposes no VBUS/charger status pin); advanced thresholds can enable it (`0/0` disables).
+- **Low battery**: default recoverable deep sleep at profile cutoff (Li-ion 0 % = 3100 mV; flooded 25 % = 12060 mV; AGM/gel 25 % = 12010 mV) with recovery at +5 % SoC (3200 / 12100 / 12060 mV). Confirmed low enters hourly battery-only recheck sleep; `TRACKER_BATTERY_HARD_OFF 1` selects permanent no-wakeup sleep. Battery-absent floor skips telemetry/protection and runs normal timer cycles (no stay-awake hack); PC USB host debug still holds the console awake and overrides low-battery state.
 - **FEM**: auto-detect GC1109 vs KCT8103L via GPIO2, adapting Meshtastic's `LoRaFEMInterface` sequences; no user board-revision setting needed (`TRACKER_FEM` in `config/tracker_local.h` can force it).
 - **Tests/UX**: shallow host tests via bash script; `.vscode/tasks.json` task set; semver via `version.txt`.
 
@@ -35,7 +36,7 @@ Decisions (user-approved):
 | Protobuf payloads | **nanopb 0.4.9.x** + Meshtastic 2.7.26 generated files (mesh, channel, config, device_ui, module_config, portnums, telemetry, xmodem — transitive set) | Fill structs + `pb_encode` (~40 lines) |
 | Channel encryption | **mbedTLS** `mbedtls_aes_crypt_ctr` (ESP-IDF); Meshtastic `CTRCommon::setCounterSize(4)` is a big-endian 32-bit counter in bytes 12–15, matching mbedTLS AES-CTR for < 2^32 blocks | ~60 lines: PSK expansion, channel hash, nonce, AES-CTR |
 | Packet framing | no reusable library | `mesh_format.c` (~90 lines pure C): 16-byte header, packet-ID seed/increment, channel hash, PSK expansion, nonce; host-testable |
-| Battery / charger | ESP-IDF `esp_adc` oneshot + curve-fitting calibration; Meshtastic Heltec V4 lithium defaults, 12 V divider override | `battery.c` + `battery_math.c`: configurable pin/channel/control GPIO, 15-sample average × multiplier, configurable OCV table, charging latch, disable toggle |
+| Battery / charger | ESP-IDF `esp_adc` oneshot + curve-fitting calibration; Meshtastic Heltec V4 Li-ion and 12 V divider hardware; Heltec V4 solar input charges JST 1S Li-ion in hardware | `battery.c` + `battery_math.c` + `battery_profile.c`: profiles for none/USB Li-ion/solar Li-ion/12 V flooded/12 V AGM-gel, 15-sample average × multiplier, OCV table and threshold helper, charging latch, absent floor, recoverable low-battery state |
 | Wake/sleep | ESP-IDF deep sleep, `RTC_DATA_ATTR`, timer wakeup, `gpio_hold_en`/`gpio_deep_sleep_hold_en` | `schedule.c` (~90 lines pure C): interval, movement distance, low-battery state machine; `main.c` orchestration |
 | BLE OTA | **Vendored `espressif/ble_ota` 0.1.18** (`components/ble_ota`, Apache-2.0, local pairing patch) + `esp_ota` + bootloader rollback | `ota.c` (~150 lines): cold-boot gate, passkey validation, bounded writer task adapted from Espressif example, timeouts, teardown, confirm |
 | Config | Single gitignored header compiled in (`config/tracker_local.h`, template `config/tracker_local.example.h`); NVS stays for IDF/BLE internals | `config.c` (~150 lines): fill struct from compiled macros, validate ranges, parse PSK hex, no secrets in logs |
@@ -67,6 +68,7 @@ src/config.c/.h
 src/state.c/.h              # RTC_DATA_ATTR state (version 2)
 src/battery.c/.h
 src/battery_math.c/.h       # pure
+src/battery_profile.c/.h    # battery flavour presets
 src/schedule.c/.h           # pure
 src/gnss.c/.h
 src/gnss_parse.c/.h         # pure NMEA parser/fix acceptance
@@ -78,7 +80,7 @@ src/mesh_frame.c/.h         # pure frame builder + CTR callback
 src/mesh_tx.c/.h
 src/ota.c/.h
 components/nanopb/  components/meshtastic_proto/  components/minmea/  components/ble_ota/  components/RadioLib/
-test/host/test.sh  test/host/test_*.c  test/host/stubs/  (8 suites)
+test/host/test.sh  test/host/test_*.c  test/host/stubs/  test/host/config*_fixture/  (11 suites)
 .vscode/tasks.json
 .gitignore                  # .pio, managed_components, sdkconfig.*, config/tracker_local.h
 ```
@@ -86,20 +88,26 @@ test/host/test.sh  test/host/test_*.c  test/host/stubs/  (8 suites)
 ## 5. Modules, interfaces, data flow
 
 ### state.h — RTC-retained state (`RTC_DATA_ATTR`)
-Magic + version (current 2), `charging_latched`, last transmitted position (`valid`, lat_e7, lon_e7), uptime accumulator in seconds (add planned sleep interval on sleep; wall clock resets on wake), NodeInfo last-sent uptime, `packet_id`, low-battery confirmation count, `gnss_powered_off` (set when a cycle drives VGNSS off so the next fix uses the cold timeout; cleared after `gnss_init`).
-Validation on any boot: bad magic/version → defaults (`charging=false`, no position, count=0, uptime=0, `gnss_powered_off=false`). On non-deep-sleep resets always reseed `packet_id = nonzero(esp_random())` and reset low-battery count; on deep-sleep wake keep `packet_id` counter.
+Magic + version (current 2), `charging_latched`, last transmitted position (`valid`, lat_e7, lon_e7), uptime accumulator in seconds (add planned sleep interval on sleep; wall clock resets on wake), NodeInfo last-sent uptime, `packet_id`, low-battery confirmation count / hibernation marker, `gnss_powered_off` (set when a cycle drives VGNSS off so the next fix uses the cold timeout; cleared after `gnss_init`).
+Validation on any boot: bad magic/version → defaults (`charging=false`, no position, count=0, uptime=0, `gnss_powered_off=false`). On deep-sleep wake keep `packet_id`, charging latch and low-battery count/marker. On non-deep-sleep resets always reseed `packet_id = nonzero(esp_random())`, reset low-battery count and clear `charging_latched` (stale latch across OTA/reset fixed). Hibernation uses the reserved `low_batt_count` value `UINT8_MAX` (confirm_count max 10), avoiding an RTC layout/version change.
 
 ### config.c/.h — configuration
-- Struct holds all FR-10 tunables: compiled from `config/tracker_local.h` defaults + FR-7 (confirm_count 3, confirm_delay_s 60), battery config (`battery_enabled`, GPIO, ADC channel, control GPIO/active level, attenuation, multiplier, OCV point count/table), OTA window 300 s / progress timeout 60 s / 6-digit passkey, GNSS timeouts 60/90 s, GNSS strategy (standby / power-down), LoRa params (freq, bandwidth, SF, CR, sync word, preamble, TX power), hop limit (default 3), `lora_region` label (default `EU_868`, non-empty, explicit RF params drive the radio), intervals, `nodeinfo_heartbeat_s` (default 86400), movement threshold, charging/low-battery thresholds, node number, names, channel name + PSK.
-- `config_load()` fills the struct from the compiled macros in `config/tracker_local.h` (no NVS read/write, no schema version). Missing/invalid channel/PSK/node identity → invalid config: no TX; cold-boot BLE window still allowed if `config_ota_passkey_valid()` accepts the PIN; timer wake still sleeps.
+- Struct holds all FR-10 tunables: compiled from `config/tracker_local.h` defaults + FR-7 (confirm_count 3, confirm_delay_s 60), battery profile outputs (`battery_enabled`, GPIO, ADC channel, control GPIO/active level, attenuation, multiplier, OCV point count/table, charging detect/enter/exit, absent floor, low-battery percent/hard-off/recheck interval, derived cutoff/recovery mV), OTA window 300 s / progress timeout 60 s / 6-digit passkey, GNSS timeouts 60/90 s, GNSS strategy (standby / power-down), LoRa params (freq, bandwidth, SF, CR, sync word, preamble, TX power), hop limit (default 3), `lora_region` label (default `EU_868`, non-empty, explicit RF params drive the radio), intervals, `nodeinfo_heartbeat_s` (default 86400), movement threshold, node number, names, channel name + PSK.
+- `config_load()` fills the struct from the compiled macros in `config/tracker_local.h` (no NVS read/write, no schema version). Battery order: map `TRACKER_BATTERY_TYPE` → load `battery_profile_load()` defaults → apply simple/advanced `#ifdef` overrides including OCV table → validate `LOW_BATT_PCT` 0–95 and OCV table → derive cutoff and recovery (`pct + 5`) via `battery_ocv_mv_for_pct()` → set `battery_charging_detect` from thresholds (`0/0` disabled; mixed zero/nonzero invalid in `config_is_valid()`). Unknown flavour or invalid derived battery config logs a specific error and invalidates ordinary config (no TX; cold-boot BLE OTA still possible with valid PIN; timer wake still sleeps). Missing/invalid channel/PSK/node identity → invalid config too.
 - The OTA passkey is validated by `config_ota_passkey_valid()` (100000–999999), separately from `config_is_valid()`: an invalid PIN disables only BLE OTA and never disables ordinary tracking. Never log the PIN.
 - PSK parsing accepts hex (2/32/64 digits) or Meshtastic base64 (padded; 1/16/32 bytes); never log PSK. Invalid PSK → invalid config. `config/tracker_local.h` is gitignored and never committed; `config/tracker_local.example.h` is the tracked placeholder template.
 
-### battery.c / battery_math.c
-- `esp_adc` oneshot using the configured ADC channel/attenuation, optional divider-enable GPIO (default GPIO37 active high, driven only while sampling), curve-fitting calibration, 15 samples averaged, ×configured multiplier → battery mV. Defaults match Meshtastic Heltec V4: GPIO1/ADC1_CH0, 2.5 dB, multiplier 5.1205, Li-ion OCV 4190..3100 mV.
-- `TRACKER_BATTERY_ENABLE 0`: skip init/measurement, charging latch and low-battery protection; interval depends only on movement. On the 12 V override, control GPIO is `-1` (external divider always connected), multiplier 16.44, OCV 12650..11890 mV, thresholds 13.2/13.0/11.89 V.
-- Pure: `battery_percent_ocv(mv, ocv, points)` with the configured descending OCV table (100 % at first point, 0 % at last, linear segments using the Meshtastic 2.7.26 full-interpolation-then-truncate formula); `charging_latch_update(latched, mv, enter, exit)` configurable hysteresis.
-- ADC failure: return error; no fabricated voltage/percent; skip telemetry; latch unchanged; interval decision uses unchanged latch.
+### battery.c / battery_math.c / battery_profile.c
+
+- `battery_profile.c`: static presets and `battery_profile_load(name, out)`:
+  - `"none"`: disabled; normal timer sleep; no measurement/telemetry/protection.
+  - `"liion_usb"`: GPIO1/ADC1_CH0, ctrl37 active high, 2.5 dB, ×5.1205, OCV 4190..3100; charging 0/0 (disabled); absent 2600 mV; cutoff pct 0; confirm 3/60; recheck 3600 s; hard_off false.
+  - `"liion_solar"`: same hardware/OCV/policy; absent 0 (disabled) so deep discharge hibernates and can recover; charging 0/0.
+  - `"lead_acid_12v"`: GPIO6/ADC1_CH5, ctrl -1, 2.5 dB, ×16.44; flooded OCV 12650..11890; charging 13200/13000; absent 6000; cutoff pct 25.
+  - `"agm_gel_12v"`: same 12 V hardware; generic AGM/gel OCV 12850, 12750, 12650, 12540, 12420, 12300, 12180, 12060, 11960, 11880, 11800; charging 13200/13000; absent 6000; cutoff pct 25.
+  - All profiles confirm 3 × 60 s, hard_off false, recheck 3600 s (overridable). Derived thresholds: Li-ion 3100/3200 mV, flooded 12060/12100 mV, AGM/gel 12010/12060 mV.
+- `battery_math.c` pure: `battery_percent_ocv(mv, ocv, points)` (descending table, 100 % at first point, 0 % at last, full segment interpolation then one truncation per Meshtastic 2.7.26); `battery_ocv_mv_for_pct(pct, ocv, points, &mv)` (inverse piecewise-linear threshold helper for cutoff/recovery, rounded to nearest mV, rejects non-descending tables); `charging_latch_update(latched, mv, enter, exit)` hysteresis.
+- `battery.c`: `esp_adc` oneshot using configured ADC channel/attenuation, optional divider-enable GPIO (driven only while sampling), curve-fitting calibration, 15 samples averaged × multiplier → mV and percent. ADC failure returns error; no fabricated voltage/percent; skip telemetry.
 
 ### gnss.c/.h
 - UART1 9600 8N1, ESP TX 38 → GPS, ESP RX 39 ← GPS. Reset GPIO42: low >100 ms then high (verify against Meshtastic L76K code). VGNSS GPIO34 active low (on); standby GPIO40: high = wake/active, low = allow standby. PPS unused.
@@ -110,7 +118,11 @@ Validation on any boot: bad magic/version → defaults (`charging=false`, no pos
 ### schedule.c/.h (pure)
 - `moved = distance_m(lat1, lon1, lat2, lon2) > threshold_m` (default 100 m; equirectangular/haversine, double okay on host and target).
 - Interval: 300 s if charging or moved, else 900 s; no valid fix → moved = false.
-- Low-battery state machine: `count` consecutive low samples (`mv < cutoff`, default 3100 mV Li-ion; 12 V override 11890 mV). Low sample: `count++`; if `count <= confirm_count` → CONFIRM (skip GNSS/TX, sleep `confirm_delay_s`=60 s); if `count > confirm_count` (initial + 3 low re-checks) → PERMANENT. Any sample `mv >= cutoff` → `count = 0`, NONE (that wake proceeds as a normal cycle). State count stored in RTC. Battery disabled skips this state machine.
+- Low-battery state machine:
+  - `count` consecutive low samples in ordinary confirmation (`mv < cutoff_mv`, derived from profile percent): low sample increments `count`; `count <= confirm_count` → CONFIRM (skip GNSS/TX, sleep `confirm_delay_s` = 60 s); `count > confirm_count` (initial + 3 low re-checks) → confirmed low. Any sample `mv >= cutoff_mv` during confirmation resets `count = 0`, NONE (normal cycle). `confirm_count` validated <= 10.
+  - Confirmed low: `HARD_OFF=1` → PERMANENT (no wakeup source); else mark hibernation with `low_batt_count = TRACKER_LOW_BATT_HIBERNATE` (`UINT8_MAX`) and sleep `recheck_s` (default 3600 s).
+  - Hibernation (`schedule_low_batt_is_hibernating`, `schedule_low_batt_hibernate_step`): `mv >= recovery_mv` (cutoff + 5 % SoC) clears marker (`count=0`) and returns RECOVER (normal cycle uses cold GNSS timeout because `gnss_powered_off` was held true); any valid reading below recovery keeps marker/STAY (including readings between cutoff and recovery). Exact `== recovery_mv` recovers. Failed measurement during confirmation/hibernation keeps the state and never resumes GNSS/TX. Absent or PC USB debug clears the marker/count and overrides low-battery behavior.
+  - State count/marker stored in RTC (no layout/version change). Battery disabled (`none`) skips this state machine.
 - Movement reference: only update `last_pos` after a valid fix and successful radio TX; TX failure leaves reference unchanged.
 
 ### mesh_format.c/.h (pure)
@@ -145,14 +157,14 @@ Validation on any boot: bad magic/version → defaults (`charging=false`, no pos
 
 ### main.c — orchestration
 1. Init NVS (for ESP-IDF/BLE internals only; no erase), load compiled config from `config/tracker_local.h`, init state, TWDT (120 s, `trigger_panic = true`, both idle cores masked, `app_main` subscribed).
-2. Determine reset cause / boot type; seed packet ID + reset low-batt count on non-deep-sleep resets.
-3. Battery sample + charging latch → low-battery state machine. Only when `cold_boot && normal_cycle` (after the decision) start the BLE OTA window (invalid ordinary config with a valid OTA passkey still opens authenticated OTA on cold boot; invalid OTA passkey suppresses only BLE OTA and normal tracking still runs if ordinary config is valid; low-battery CONFIRM/PERMANENT never opens it).
-4. Wake cycle: `CONFIRM`: set `gnss_powered_off`, power off GNSS/FEM/radio, sleep 60 s; `PERMANENT`: `ota_shutdown_bounded()`, power off GNSS/FEM/radio/BLE, `esp_deep_sleep_start()` with no timer source; `NONE`: GNSS fix (cold timeout when cold boot, power-down strategy, or `gnss_powered_off`; clear flag after init) → radiolib init/TX:
+2. Determine reset cause / boot type; seed packet ID, reset low-batt count and clear charging latch on non-deep-sleep resets.
+3. Battery flavour `none`: skip measurement/protection, latch/count cleared. Otherwise measure; PC USB-host debug (`usb_serial_jtag_is_connected()`, data host only) clears low-batt state and overrides protection. Failed measurement during confirm/hibernate keeps low-power state; otherwise skip telemetry and continue. Below profile absent floor: set `battery_absent`, clear latch/count, skip telemetry/protection, continue normal timer cycle (no awake loop). Otherwise update charging latch only if `battery_charging_detect` (else force false), then low-battery state machine: confirmation / recoverable hibernation (hourly recheck, GNSS/FEM/radio/BLE off, no TX) / `HARD_OFF` permanent sleep; absent/PC-debug override clears state. Only when `cold_boot && normal_cycle` (after the decision) start the BLE OTA window (invalid ordinary config with a valid OTA passkey still opens authenticated OTA on cold boot; invalid OTA passkey suppresses only BLE OTA and normal tracking still runs if ordinary config is valid; low-battery CONFIRM/HIBERNATE/PERMANENT never opens it).
+4. Wake cycle: low-battery confirmation/hibernation: set `gnss_powered_off`, skip GNSS/TX/telemetry, sleep `confirm_delay_s` or `recheck_s`; `HARD_OFF` permanent: `ota_shutdown_bounded()`, power off GNSS/FEM/radio/BLE, `esp_deep_sleep_start()` with no timer source; `NONE` (normal/recovered): GNSS fix (cold timeout when cold boot, power-down strategy, or `gnss_powered_off`; clear flag after init) → radiolib init/TX:
    - if valid fix: send Position; on TX success update `last_pos` in RTC; compute moved;
-   - send Telemetry (unless ADC failed); NodeInfo if due (heartbeat `cfg->nodeinfo_heartbeat_s`);
+   - send Telemetry (unless ADC failed/absent/disabled); NodeInfo if due (heartbeat `cfg->nodeinfo_heartbeat_s`);
    - update uptime and NodeInfo timer.
 5. If pending OTA image: confirm after this cycle.
-6. GNSS to standby/off, radio sleep, hold pins; if OTA window still active wait for window expiry (bounded by base window plus connected extension, max 900 s, feeding TWDT) then `ota_shutdown_bounded()`; compute interval (300 s if charging or moved else 900 s; if no fix only charging) and `esp_sleep_enable_timer_wakeup(interval * 1e6)` then `esp_deep_sleep_start()`.
+6. GNSS to standby/off, radio sleep, hold pins; if OTA window still active wait for window expiry (bounded by base window plus connected extension, max 900 s, feeding TWDT) then `ota_shutdown_bounded()`; compute interval (300 s if enabled charging latch set or moved else 900 s; if no fix only charging) and `esp_sleep_enable_timer_wakeup(interval * 1e6)` then `esp_deep_sleep_start()`.
 
 Boot/reset matrix:
 
@@ -166,7 +178,7 @@ Boot/reset matrix:
 ## 6. Error handling
 - All waits bounded (NMEA fix timeout, RadioLib BUSY waits 1 s and TX timeout, OTA progress timeout, writer stop 5 s, NimBLE teardown 10 s, window timer); TWDT 120 s with panic reset covers `app_main`, OTA writer and idle tasks (fed in GNSS/OTA loops and between TX); a watchdog reset is not POWERON/EXT so no BLE window; every timer wake reaches deep sleep on error paths.
 - GNSS failure → no position, telemetry still sent, interval decided by charging only.
-- ADC failure → no telemetry, latch unchanged, no fake values.
+- ADC failure → no telemetry, no fake values; during confirm/hibernate keep low-power state and never transmit; otherwise normal cycle with telemetry skipped. Charging latch unchanged on ADC failure.
 - Radio init/TX failure → skip TX, do not update movement reference/NodeInfo sent flag; still sleep on computed interval.
 - Invalid/missing config → no TX; cold boot still opens BLE window; timer wake sleeps (default interval or charging latch? use default interval).
 - OTA abort/teardown as in `ota.c`; NVS never erased. RTC state validation on boot.
@@ -219,12 +231,13 @@ Boot/reset matrix:
 ## 11. Tests and verification (shallow)
 
 Host (`bash test/host/test.sh`, plus `.vscode` task):
-- OCV percent: default Li-ion table (4190→100 … 3100→0) and 12 V lead-acid override (12650→100, 12240→50, 12145→36, 11890→0), endpoints/clamping, non-integer interior values, invalid table arguments.
+- OCV percent: Li-ion (4190→100 … 3100→0), flooded lead-acid (12650→100, 12240→50, 12145→36, 11890→0) and AGM/gel tables; endpoints/clamping, non-integer interior values, invalid table arguments; `battery_ocv_mv_for_pct()` inverse thresholds (25 %/30 % flooded 12060/12100, AGM/gel 12010/12060; Li-ion 0 %/5 % 3100/3200; 2-point custom table, invalid/non-descending/NULL inputs).
+- Battery profile presets: all five flavours load (none/liion_usb/liion_solar/lead_acid_12v/agm_gel_12v), pins/ADC/OCV/charging/absent/pct fields, unknown/NULL rejected, descending tables, derived thresholds.
 - Charging latch hysteresis and edge thresholds; interval decision (900/300, charging, moved, exact threshold).
 - FEM TX power conversion: 20 dBm → 9 / 7 dBm and 27 dBm → 18 / 16 dBm for GC1109 / KCT8103L, intermediate/max values, −9 dBm clamp.
 - Move distance (~100 m) and boundary.
-- Low-battery state machine: initial + 3 rechecks skip; recovery cancels; permanent transition; threshold edge.
-- Config: validation matrix for every field (channel/PSK/node identity, radio ranges, timers, thresholds, enums), PSK parsing (hex 2/32/64 digits or padded base64 1/16/32 bytes, bad input). Compiled config file values come from `config/tracker_local.h`; host tests do not assert user-edited values.
+- Low-battery state machine: confirmation initial + 3 rechecks, recovery cancels confirmation; `PERMANENT` → hibernation marker (UINT8_MAX); readings below cutoff, between cutoff and recovery stay hibernating; exact recovery equality clears and recovers; above recovery recovers; unmarked step returns NOT_SET; absent/PC-debug clear marker; saturation/edge cases.
+- Config: validation matrix for every field (channel/PSK/node identity, radio ranges, timers, profile/derived thresholds, charging detect enabled/disabled/mixed/nonzero, percent 0–95/96, recovery ordering, absent floor, recheck nonzero, hard-off; battery-disabled bypass; enums), PSK parsing (hex 2/32/64 digits or padded base64 1/16/32 bytes, bad input), `config_load()` default Li-ion profile from `test/host/config_fixture/` (secret-free) and override order/derived thresholds from `test/host/config_override_fixture/` (custom OCV before threshold derivation, all simple/advanced overrides).
 - Channel hash, PSK expansion (1/16/32 bytes), nonce, 16-byte header golden bytes incl. relay_node = node & 0xFF and flags.
 - Packet ID: random seed nonzero, increment, wrap skips 0.
 - GNSS parser: GGA/GSA/RMC acceptance, talkers, GSA HDOP fallback, bad checksum/quality/status/date rejection, (0,0) pair rejection and recovery.
@@ -239,15 +252,15 @@ pio run -e heltec_v4 -t size
 pio run -e heltec_v4 -t upload
 pio device monitor -e heltec_v4
 ```
-Hardware/bench acceptance (manual, per `REQUIREMENTS.md` §7): reset matrix; OTA success/interruption/rollback with the new image's compiled config and NVS untouched; on-air reception and captured frame; charging latch at 13.2/13.0 V; low-battery permanent sleep (plus reset recovery); GNSS strategies; deep-sleep and ≥24 h current measurements; multi-day soak.
+Hardware/bench acceptance (manual, per `REQUIREMENTS.md` §7): reset matrix; OTA success/interruption/rollback with the new image's compiled config and NVS untouched; on-air reception and captured frame; charging latch at 13.2/13.0 V (12 V profiles); low-battery confirmation/hibernate/recovery bench sweep (no GNSS/TX/BLE while hibernating, hourly recheck, cold recovery timeout), `HARD_OFF` permanent sleep, absent floor on USB (no battery) and 12 V bench, PC USB debug hold; GNSS strategies; deep-sleep and ≥24 h current measurements; multi-day soak; solar/USB/power-bank field behavior.
 
 ## 12. Verification status and gaps
 
-Automated checks passed locally (2026-12-27; details in `VERIFICATION.md`): 8 host suites (`bash test/host/test.sh`) and `pio run -e heltec_v4` (firmware.bin 673,280 bytes, Flash 10.3 %, RAM 7.2 %). No hardware/serial port was available.
+Automated checks passed locally (2026-12-29 battery profiles; details in `VERIFICATION.md`): 11 host suites (`bash test/host/test.sh`) and `pio run -e heltec_v4` (firmware.bin 668,809 bytes, Flash 10.2 %, RAM 7.1 %). No hardware/serial port was available.
 
 Still unverified (needs hardware/on-air):
 - Official ESP BLE OTA Android/iOS app interoperability with the PIN pairing flow (system prompt, wrong/cancel PIN, reconnect), GAP name `nimble-ble-ota`, unauthenticated attribute/CCCD rejection, stall/disconnect/rollback and NVS-untouched behavior, and fault-injection of stuck BUSY/NimBLE teardown/blocked flash write.
-- Hardware: reset-button reset-reason mapping, FEM auto-detect + VEXT/TX power (conducted output), L76K power sequencing/standby current/hot-fix timing/90 s recovery, GPIO hold across deep sleep, ADC accuracy, 13.2/13.0 V latch, low-battery permanent sleep/reset recovery, watchdog reset matrix, all NFR-1 currents and soak.
+- Hardware: reset-button reset-reason mapping, FEM auto-detect + VEXT/TX power (conducted output), L76K power sequencing/standby current/hot-fix timing/90 s recovery, GPIO hold across deep sleep, ADC accuracy, 13.2/13.0 V latch, low-battery confirmation/hibernate/recovery and `HARD_OFF` sleep/absent floors/USB debug, watchdog reset matrix, all NFR-1 currents and soak.
 - Receiver inputs (channel name/PSK, LoRa params, tracker node number/names) are configured in `config/tracker_local.h`; on-air reception/HA updates unverified; Meshtastic 2.8 Strict signing future risk.
 
 Changes made after initial verification (both re-built and re-tested: 8 host suites + firmware
@@ -272,3 +285,4 @@ build passed):
 - minmea: `github.com/kosma/minmea` (WTFPL).
 - Installed framework: `~/.platformio/packages/framework-espidf` (5.5.5); pioarduino platform source `~/.platformio/platforms/espressif32@src-dabc7c9195e5e9fb575450207338ba15` (builder `espidf.py`, `component_manager.py`).
 - Plan assessment 2026-12-27: blocking findings B1–B6 integrated into `REQUIREMENTS.md` and this design (reset-reason gate, OTA progress timeout, low_batt_mv 11890, NVS add-only migration, packet-ID seeding, relay_node byte).
+- Battery profiles change 2026-12-29: `battery_profile.c/.h` flavours, `battery_ocv_mv_for_pct()`, recoverable hibernation marker (`UINT8_MAX`) with hourly battery-only rechecks, absent-floor handling instead of stay-awake hack, charging detection disabled for 1S Li-ion, AGM/gel generic curve (12.85→11.80 V; 25 % cutoff 12010 mV, 30 % recovery 12060 mV), simple config toggles (`TRACKER_BATTERY_LOW_BATT_PCT`, `TRACKER_BATTERY_HARD_OFF`) plus advanced overrides, state latch cleared on non-deep-sleep resets. Plan assessment 2026-12-29 B1–B3 integrated before implementation (state machine transitions, exact AGM/gel table, validation/override order and 0/0 charging disable). Local `config/tracker_local.h` migrated to `"lead_acid_12v"` (hardware equivalent; intentional policy change from 0 % permanent to 25 % cutoff / 30 % recovery hourly recheck; `LOW_BATT_PCT 0` + `HARD_OFF 1` reproduces the old policy). Tests: 11 host suites; firmware build PASS. Hardware items remain unverified (see `VERIFICATION.md`).

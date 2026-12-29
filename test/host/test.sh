@@ -16,6 +16,15 @@ if [ -f test/host/test_battery.c ]; then
     ./build/host/test_battery
 fi
 
+if [ -f test/host/test_battery_profile.c ]; then
+    ran=$((ran + 1))
+    echo "== battery_profile"
+    "$CC" -Itest/host/stubs $CFLAGS test/host/test_battery_profile.c \
+        src/battery_profile.c src/battery_math.c \
+        -o build/host/test_battery_profile -lm
+    ./build/host/test_battery_profile
+fi
+
 if [ -f test/host/test_fem_power.c ]; then
     ran=$((ran + 1))
     echo "== fem_power"
@@ -33,8 +42,18 @@ fi
 if [ -f test/host/test_config.c ]; then
     ran=$((ran + 1))
     echo "== config"
-    "$CC" -Itest/host/stubs -Iconfig $CFLAGS test/host/test_config.c src/config.c -o build/host/test_config
+    "$CC" -Itest/host/stubs -Itest/host/config_fixture $CFLAGS test/host/test_config.c \
+        src/config.c src/battery_profile.c src/battery_math.c -o build/host/test_config -lm
     ./build/host/test_config
+fi
+
+if [ -f test/host/test_config_override.c ]; then
+    ran=$((ran + 1))
+    echo "== config_override"
+    "$CC" -Itest/host/stubs -Itest/host/config_override_fixture $CFLAGS \
+        test/host/test_config_override.c src/config.c src/battery_profile.c src/battery_math.c \
+        -o build/host/test_config_override -lm
+    ./build/host/test_config_override
 fi
 
 if [ -f test/host/test_mesh_format.c ]; then
