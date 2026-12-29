@@ -79,6 +79,14 @@ Output: `.pio/build/heltec_v4/firmware.bin` (OTA image) and `firmware.factory.bi
 
 VS Code tasks in `.vscode/tasks.json` prepend `~/.venvs/pioarduino/bin` to PATH automatically:
 `Tracker: Build`, `Upload`, `Monitor`, `Upload + Monitor`, `Host tests`, `Size`.
+The console is the ESP32-S3 native USB Serial/JTAG port (`/dev/ttyACM*`). `monitor_dtr = 0` and
+`monitor_rts = 0` keep the monitor from resetting the chip or holding GPIO0 low. While a USB host
+is connected the firmware runs in debug mode: it logs to the console, ignores the low-battery
+cutoff (the 12 V divider reads 0 V with USB-only bench power) and stays awake instead of entering
+deep sleep, so the port stays available. Unplugging USB (or removing the host) lets it sleep
+normally; on battery-only power, deep sleep still disables the USB peripheral until the next reset
+or power cycle. After changing `sdkconfig.defaults`, delete `sdkconfig.heltec_v4` and
+`.pio/build/heltec_v4` so the SDK config and CMake build regenerate from clean defaults.
 
 ## Configuration
 
@@ -89,7 +97,10 @@ and no tracker configuration in NVS.
   `config/tracker_local.example.h`). It holds everything: channel name and PSK (hex: 2/32/64
   digits, or Meshtastic-app base64 decoding to 1/16/32 bytes), frequency/modem settings, hop limit,
   TX power, node number/names, wake intervals, movement threshold, battery enable/GPIO/ADC
-  channel/control pin/attenuation/multiplier/OCV table, charging/low-battery thresholds, OTA
+  channel/control pin/attenuation/multiplier/OCV table, charging/low-battery thresholds and
+  `TRACKER_BATTERY_ABSENT_MV` (below this voltage the battery is treated as absent/USB bench
+  power: no low-battery cutoff, no telemetry and the tracker stays awake; 0 disables; must be
+  below the low-battery cutoff), OTA
   window/progress timeout, GNSS timeouts/strategy, FEM selection. Never commit it (the PSK is
   inside); it is compiled into the app image. The template's LoRa defaults are EU_868,
   BW 62.5 kHz / UI "62 kHz", SF 7, CR 5, frequency override 869.618 MHz, hop limit 3,
@@ -119,12 +130,35 @@ BLE OTA window.
 
 ## OTA updates
 
-- BLE is enabled only for 300 s after a **power-on or reset-pin boot** (`ESP_RST_POWERON` or
-  `ESP_RST_EXT`). Timer wakes, software resets, watchdog resets and brownout resets never open the
-  BLE window.
-- The tracker sleeps with BLE off; press reset or power-cycle it to open the window, then use the
-  official **Espressif ESP BLE OTA** app (Android/iOS) with the `.pio/build/heltec_v4/firmware.bin`
-  image. The device advertises with the `espressif/ble_ota` default GAP name `nimble-ble-ota`.
+### BLE OTA on Android
+
+1. Install the official app from the
+   [Espressif ESP BLE OTA 1.3.0 release](https://github.com/EspressifApps/esp-ble-ota-android/releases/download/1.3.0/ble-ota-1.3.0.apk)
+   (`ble-ota-1.3.0.apk`, package `com.espressif.bleota.android`).
+   Use **ESP BLE OTA**, not **ESP BLE Provisioning**: the latter is a Wi-Fi provisioning client and
+   fails immediately against this OTA-only GATT profile.
+2. Build the image with `pio run -e heltec_v4`; the file to upload is
+   `.pio/build/heltec_v4/firmware.bin`.
+3. Put the `.bin` in the app's directory on the phone:
+
+   ```text
+   Android/data/com.espressif.bleota.android/files/BLE-OTA/
+   ```
+
+   ESP BLE OTA 1.1.0 and newer can also select the `.bin` directly through the system file picker.
+4. Power-cycle or press reset on the tracker and confirm the console reports the 300 s BLE OTA
+   window. The device advertises as `nimble-ble-ota`.
+5. Within 300 s, open ESP BLE OTA, select `nimble-ble-ota`, connect, and enter the 6-digit
+   `TRACKER_OTA_PASSKEY` in Android's pairing dialog. Then pick `firmware.bin` and start the
+   transfer. Keep the tracker powered during the update.
+
+- BLE is enabled on a **power-on or reset-pin boot** (`ESP_RST_POWERON` or `ESP_RST_EXT`) for a
+  300 s base window. While at least one BLE connection stays active, the window is extended by up
+  to 600 s (900 s total hard cap with the default). Disconnecting after the base window ends it
+  immediately; reaching the hard cap stops BLE even if still connected. Timer wakes, software
+  resets, watchdog resets and brownout resets never open the BLE window.
+- The tracker sleeps with BLE off; press reset or power-cycle it to open the window. The device
+  advertises with the `espressif/ble_ota` default GAP name `nimble-ble-ota`.
 - OTA requires BLE pairing with the 6-digit `TRACKER_OTA_PASSKEY` compiled into the firmware. The
   official ESP BLE OTA app has no PIN field of its own; Android's system pairing dialog prompts for
   the PIN when the app connects (stock app + OS retry; real-phone compatibility must be verified on
@@ -138,7 +172,8 @@ BLE OTA window.
   cycle, the bootloader rolls back. The new image runs with its own compiled-in config; NVS is
   untouched.
 - An interrupted transfer aborts after the 60 s progress timeout (`esp_ota_abort`), resumes
-  advertising within the remaining window if disconnected, and the device sleeps at window expiry.
+  advertising within the remaining base window if disconnected, and the device sleeps when the
+  window closes (immediately on disconnect after the base window, or at the hard cap).
 - Shutdown is bounded: the writer has 5 s to exit and NimBLE stop/deinit runs in a helper task with a
   10 s limit. On timeout or failure the firmware restarts (bounded reset, unconfirmed image rolls
   back) instead of sleeping with BLE or a flash write active. The task watchdog (120 s, panic reset)
@@ -147,7 +182,9 @@ BLE OTA window.
 ## Wake cycle behavior
 
 1. Battery sample (15-sample average) updates the charging latch (enter > 13.2 V, exit < 13.0 V).
-2. Low battery (< 11.89 V): skip GNSS/TX and retry after 60 s; after the initial sample plus three low
+2. Battery below `TRACKER_BATTERY_ABSENT_MV` (6000 mV for the 12 V divider): treat the battery as
+   absent, assume USB power and stay awake instead of sleeping; telemetry is skipped.
+   Otherwise low battery (< 11.89 V): skip GNSS/TX and retry after 60 s; after the initial sample plus three low
    re-checks (4 consecutive low samples), enter permanent deep sleep with no timer wakeup, GNSS/FEM/radio
    off, until a reset/power cycle. Any sample >= 11.89 V cancels the sequence and runs a normal cycle.
 3. GNSS fix with timeout (60 s hot / 90 s cold; power-down strategy always uses the cold timeout,

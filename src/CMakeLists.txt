@@ -20,6 +20,7 @@ idf_component_register(
         esp_app_format
         esp_driver_gpio
         esp_driver_uart
+        esp_driver_usb_serial_jtag
         esp_adc
         esp_timer
         esp_hw_support

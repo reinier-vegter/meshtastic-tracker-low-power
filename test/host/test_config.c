@@ -49,6 +49,7 @@ static void make_valid(tracker_config_t *cfg)
     memcpy(cfg->ocv_mv, lipo_ocv, sizeof(lipo_ocv));
     cfg->charging_enter_mv = 4200;
     cfg->charging_exit_mv = 4100;
+    cfg->battery_absent_mv = 0;
     cfg->low_batt_mv = 3100;
     cfg->low_batt_confirm_count = 3;
     cfg->low_batt_confirm_delay_s = 60;
@@ -110,6 +111,15 @@ static int test_invalid_config(void)
     EXPECT_INVALID(bad.ocv_mv[3] = bad.ocv_mv[2]);
     EXPECT_INVALID(bad.charging_exit_mv = 4200);
     EXPECT_INVALID(bad.low_batt_mv = 4100);
+    EXPECT_INVALID(bad.battery_absent_mv = 3100);
+    EXPECT_INVALID(bad.battery_absent_mv = 3200);
+    {
+        tracker_config_t ok = base;
+        ok.battery_absent_mv = 3099;
+        CHECK(config_is_valid(&ok));
+        ok.battery_absent_mv = 0;
+        CHECK(config_is_valid(&ok));
+    }
     EXPECT_INVALID(bad.low_batt_confirm_count = 11);
     EXPECT_INVALID(bad.low_batt_confirm_delay_s = 0);
     EXPECT_INVALID(bad.ota_window_s = 0);

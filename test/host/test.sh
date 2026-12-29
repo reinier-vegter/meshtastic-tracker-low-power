@@ -61,6 +61,13 @@ if [ -f test/host/test_mesh_frame.c ]; then
     ./build/host/test_mesh_frame
 fi
 
+if [ -f test/host/test_ota_window.c ]; then
+    ran=$((ran + 1))
+    echo "== ota_window"
+    "$CC" $CFLAGS test/host/test_ota_window.c -o build/host/test_ota_window
+    ./build/host/test_ota_window
+fi
+
 if [ -f test/host/test_mesh_payload.c ]; then
     ran=$((ran + 1))
     echo "== mesh_payload"

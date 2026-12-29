@@ -7,6 +7,7 @@
 #include "battery_math.h"
 #include "config.h"
 #include "driver/gpio.h"
+#include "driver/usb_serial_jtag.h"
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_sleep.h"
@@ -23,6 +24,11 @@
 static const char *TAG = "tracker";
 
 #define TASK_WDT_TIMEOUT_MS 120000
+
+static bool usb_host_connected(void)
+{
+    return usb_serial_jtag_is_connected();
+}
 
 static void enter_timed_deep_sleep(uint32_t seconds)
 {
@@ -86,6 +92,7 @@ void app_main(void)
     const bool battery_enabled = cfg.battery_enabled;
     tracker_battery_t batt;
     memset(&batt, 0, sizeof(batt));
+    bool battery_absent = false;
     if (!battery_enabled) {
         g_rtc_state.charging_latched = false;
         g_rtc_state.low_batt_count = 0;
@@ -95,23 +102,45 @@ void app_main(void)
         if (battery_measure(&cfg, &batt) != ESP_OK || !batt.valid) {
             memset(&batt, 0, sizeof(batt));
             ESP_LOGW(TAG, "battery measurement failed; telemetry skipped");
+        } else if (cfg.battery_absent_mv != 0 && batt.mv < cfg.battery_absent_mv) {
+            battery_absent = true;
+            g_rtc_state.charging_latched = false;
+            g_rtc_state.low_batt_count = 0;
+            ESP_LOGW(TAG, "battery %u mV below %u mV: no battery connected, assuming USB power (staying awake)",
+                     batt.mv, cfg.battery_absent_mv);
         } else {
             const uint16_t chg_enter = cfg.charging_enter_mv ? cfg.charging_enter_mv : 4200;
             const uint16_t chg_exit = cfg.charging_exit_mv ? cfg.charging_exit_mv : 4100;
             g_rtc_state.charging_latched = charging_latch_update(
                 g_rtc_state.charging_latched, batt.mv, chg_enter, chg_exit);
+            ESP_LOGI(TAG, "battery: %u mV (%u%%), charging=%s", batt.mv, batt.percent,
+                     g_rtc_state.charging_latched ? "yes" : "no");
         }
     }
 
     bool normal_cycle = true;
     uint32_t interval_s = cfg_valid ? cfg.interval_default_s : 900;
 
-    if (batt.valid) {
+    /* On a laptop bench there is often no 12 V battery: the divider reads ~0 V
+     * and low-battery protection would immediately skip the cycle and sleep
+     * (forever after 4 samples), killing the USB console too. A USB host is
+     * mains power, so keep the tracker in debug mode while it is connected. */
+    const bool usb_debug = usb_host_connected();
+    if (usb_debug) {
+        ESP_LOGI(TAG, "USB host connected: debug mode (low-battery cutoff and deep sleep disabled)");
+    }
+
+    if (batt.valid && !battery_absent) {
         const uint16_t low_mv = cfg.low_batt_mv ? cfg.low_batt_mv : 3100;
         const uint8_t confirm_count = cfg.low_batt_confirm_count;
         const uint16_t confirm_delay_s = cfg.low_batt_confirm_delay_s ? cfg.low_batt_confirm_delay_s : 60;
         tracker_low_batt_action_t action =
             schedule_low_batt_step(batt.mv, low_mv, confirm_count, &g_rtc_state.low_batt_count);
+        if (usb_debug && action != TRACKER_LOW_BATT_NONE) {
+            ESP_LOGW(TAG, "battery low (%u mV) ignored while USB host connected", batt.mv);
+            g_rtc_state.low_batt_count = 0;
+            action = TRACKER_LOW_BATT_NONE;
+        }
 
         if (action == TRACKER_LOW_BATT_PERMANENT) {
             /* Defensive: stop/abort any BLE OTA session before cutting peripherals. */
@@ -196,7 +225,7 @@ void app_main(void)
                 ESP_LOGW(TAG, "no GNSS fix; position not sent");
             }
 
-            if (batt.valid) {
+            if (batt.valid && !battery_absent) {
                 if (meshtx_send_telemetry(&cfg, &batt, have_fix, fix.epoch_s) != ESP_OK) {
                     ESP_LOGW(TAG, "Telemetry TX failed");
                 }
@@ -214,8 +243,9 @@ void app_main(void)
                                          g_rtc_state.charging_latched, moved);
 
         ESP_LOGI(TAG, "cycle: batt=%s fix=%s moved=%s charging=%s interval=%" PRIu32 " s",
-                 batt.valid ? "ok" : (battery_enabled ? "fail" : "off"), have_fix ? "ok" : "none",
-                 moved ? "yes" : "no", g_rtc_state.charging_latched ? "yes" : "no", interval_s);
+                 battery_absent ? "none" : (batt.valid ? "ok" : (battery_enabled ? "fail" : "off")),
+                 have_fix ? "ok" : "none", moved ? "yes" : "no",
+                 g_rtc_state.charging_latched ? "yes" : "no", interval_s);
     }
 
     esp_task_wdt_reset();
@@ -223,6 +253,23 @@ void app_main(void)
         ota_window_process();
     }
     ota_shutdown_bounded();
+
+    if (battery_absent) {
+        ESP_LOGI(TAG, "battery absent: holding awake on USB power");
+        for (;;) {
+            esp_task_wdt_reset();
+            vTaskDelay(pdMS_TO_TICKS(250));
+        }
+    }
+    if (usb_host_connected()) {
+        ESP_LOGI(TAG, "USB host connected; holding awake with console active (next interval %" PRIu32 " s)",
+                 interval_s);
+        while (usb_host_connected()) {
+            esp_task_wdt_reset();
+            vTaskDelay(pdMS_TO_TICKS(250));
+        }
+        ESP_LOGI(TAG, "USB host disconnected; sleeping for %" PRIu32 " s", interval_s);
+    }
 
     enter_timed_deep_sleep(interval_s);
 }

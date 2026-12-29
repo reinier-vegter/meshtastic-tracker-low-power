@@ -11,9 +11,10 @@ void ota_window_start(const tracker_config_t *cfg);
 
 bool ota_window_is_open(void);
 
-/* Runs the window until expiry (or OTA restart), enforcing the progress timeout and
- * bounded BLE/writer teardown before returning. On teardown failure it restarts the
- * chip instead of sleeping; it never returns with BLE or a writer still active. */
+/* Runs the base window, extending it up to 600 s while a BLE connection is active
+ * (or until OTA restart), enforcing the progress timeout and bounded BLE/writer
+ * teardown before returning. On teardown failure it restarts the chip instead of
+ * sleeping; it never returns with BLE or a writer still active. */
 void ota_window_process(void);
 
 /* Bounded immediate abort/teardown of any open window or active OTA session. Safe to

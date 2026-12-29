@@ -16,6 +16,9 @@ Changes in `src/nimble_ota.c` and `include/ble_ota.h` (NimBLE, non-protocomm pat
   is required (compiled with `#error` if missing).
 - On connect, `ble_gap_security_initiate()` starts pairing; `BLE_HS_EALREADY` is
   treated as an already-running attempt.
+- `esp_ble_ota_is_connected()` reports whether any GAP connection is active
+  (connection count updated in CONNECT/DISCONNECT events, reset at host init), so
+  the application can keep the OTA window open while a phone is connected.
 - OTA characteristic flags add `_AUTHEN` permissions (and
   `NOTIFY_INDICATE_AUTHEN` for CCCDs), keeping the upstream base properties.
   Unauthenticated access is rejected; failed pairing never starts an OTA session.

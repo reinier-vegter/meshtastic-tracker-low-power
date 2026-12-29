@@ -89,6 +89,7 @@ esp_err_t config_load(tracker_config_t *cfg)
     cfg->charging_enter_mv = (uint16_t)(TRACKER_BATTERY_CHARGING_ENTER_MV);
     cfg->charging_exit_mv = (uint16_t)(TRACKER_BATTERY_CHARGING_EXIT_MV);
 
+    cfg->battery_absent_mv = (uint16_t)(TRACKER_BATTERY_ABSENT_MV);
     cfg->low_batt_mv = (uint16_t)(TRACKER_BATTERY_LOW_BATT_MV);
     cfg->low_batt_confirm_count = (uint8_t)(TRACKER_BATTERY_LOW_BATT_CONFIRM_COUNT);
     cfg->low_batt_confirm_delay_s = (uint16_t)(TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S);
@@ -208,6 +209,9 @@ bool config_is_valid(const tracker_config_t *cfg)
             return false;
         }
         if (cfg->low_batt_mv >= cfg->charging_exit_mv) {
+            return false;
+        }
+        if (cfg->battery_absent_mv != 0 && cfg->battery_absent_mv >= cfg->low_batt_mv) {
             return false;
         }
         if (cfg->low_batt_confirm_count > 10) {

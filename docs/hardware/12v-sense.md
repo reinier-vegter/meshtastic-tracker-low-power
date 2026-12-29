@@ -47,7 +47,7 @@ commented block in `config/tracker_local.example.h`:
 #define TRACKER_BATTERY_CTRL_GPIO -1
 #define TRACKER_BATTERY_CTRL_ACTIVE_HIGH 1
 #define TRACKER_BATTERY_ADC_ATTEN_DB 2.5f
-#define TRACKER_TRACKER_BATTERY_ADC_MULTIPLIER 16.44f
+#define TRACKER_BATTERY_ADC_MULTIPLIER 16.44f
 #define TRACKER_BATTERY_OCV_POINTS 11
 #define TRACKER_BATTERY_OCV_MV 12650, 12570, 12490, 12410, 12320, 12240, 12170, 12100, 12020, 11960, 11890
 #define TRACKER_BATTERY_CHARGING_ENTER_MV 13200
@@ -57,7 +57,7 @@ commented block in `config/tracker_local.example.h`:
 
 The multiplier **16.44** is calibrated; the nominal resistor ratio is 16.1. If you use different
 resistors, recalculate the multiplier as `(R1a + R1b + R2) / R2` and update
-`TRACKER_TRACKER_BATTERY_ADC_MULTIPLIER`. Set `TRACKER_BATTERY_ENABLE` to 0 if no battery is fitted.
+`TRACKER_BATTERY_ADC_MULTIPLIER`. Set `TRACKER_BATTERY_ENABLE` to 0 if no battery is fitted.
 
 ## Components (BOM)
 

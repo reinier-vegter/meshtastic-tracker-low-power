@@ -87,13 +87,13 @@ After the cycle, the next deep-sleep interval is:
 ### FR-8 — Cold-boot BLE OTA window
 - A cold boot is only a power-on reset or an external reset-pin reset: `esp_reset_reason()` is `ESP_RST_POWERON` or `ESP_RST_EXT`.
 - Timer wake, OTA software restart, watchdog, panic and brownout resets must not enable BLE.
-- On a cold boot, enable BLE for 300 s.
+- On a cold boot, enable BLE for a 300 s base window. While at least one BLE connection remains active, extend the window by up to 600 s (900 s total hard cap with the default window). Disconnecting after the base window ends the window immediately; reaching the hard cap stops BLE even if still connected.
 - During the window the device stays awake and runs the Espressif BLE OTA profile (compatible with the official ESP BLE OTA Android/iOS app), advertising a recognizable device name.
 - BLE OTA requires an authenticated, encrypted pairing using a compiled-in 6-digit passkey (`TRACKER_OTA_PASSKEY`, 100000–999999) entered in the phone's system pairing dialog. The tracker stores no bonds or keys in NVS; every connection requires pairing. The passkey is never logged.
 - A missing or invalid OTA passkey disables only BLE OTA (no BLE init or advertising, with a non-secret error log); normal tracking continues when the rest of the configuration is valid. If both the tracker configuration and the OTA passkey are invalid, the device neither transmits nor offers BLE OTA and requires USB recovery.
 - The initial normal position/telemetry cycle runs once at window entry; the window does not otherwise change the TX schedule.
 - A pending OTA image verified after an OTA restart still runs the normal cycle and confirms or rolls back the image (FR-9), without opening the BLE window.
-- Once the window expires without an OTA session, stop NimBLE and the BT controller explicitly, disable BLE and enter deep sleep with the normal interval.
+- Once the window expires or the connected extension ends, stop NimBLE and the BT controller explicitly, disable BLE and enter deep sleep with the normal interval.
 - If an OTA session starts, stay awake while it makes progress. All OTA waits are bounded: 60 s without received data (configurable progress timeout) fails the session with `esp_ota_abort()` and clears writer state. Within the remaining window advertising may resume; after window expiry stop BLE and enter deep sleep.
 - The device is otherwise unreachable while asleep, so opening the window requires pressing the reset button. Timer wakes must never enable BLE.
 
@@ -139,7 +139,7 @@ After the cycle, the next deep-sleep interval is:
 
 ### NFR-5 — Security and privacy
 - Only the private-channel PSK protects positions; the PSK lives in the gitignored `config/tracker_local.h`, is compiled into the app image, and never appears in logs or the repo.
-- BLE is enabled only during the 300 s cold-boot window. OTA requires authenticated, encrypted pairing with a reusable 6-digit static passkey compiled into the firmware (`TRACKER_OTA_PASSKEY`, never logged); no bonds or keys are stored in NVS. Physical reset access still gates availability of the window. The PIN does not provide firmware-signature verification, pairing-attempt throttling, or protection against flash extraction.
+- BLE is enabled only during the cold-boot window (300 s base, up to 600 s extra while connected, 900 s hard cap with the default). OTA requires authenticated, encrypted pairing with a reusable 6-digit static passkey compiled into the firmware (`TRACKER_OTA_PASSKEY`, never logged); no bonds or keys are stored in NVS. Physical reset access still gates availability of the window. The PIN does not provide firmware-signature verification, pairing-attempt throttling, or protection against flash extraction.
 - No public MQTT or other network exposure from the tracker.
 
 ### NFR-6 — Maintainability and testability

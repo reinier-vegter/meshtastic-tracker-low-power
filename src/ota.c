@@ -1,4 +1,5 @@
 #include "ota.h"
+#include "ota_window.h"
 
 #include <inttypes.h>
 #include <stdbool.h>
@@ -29,6 +30,7 @@ static const char *TAG = "ota";
 #define OTA_ENQUEUE_TIMEOUT_MS 100u
 #define OTA_RX_WAIT_MS 200u
 #define OTA_DEFAULT_WINDOW_S 300u
+#define OTA_CONNECTED_EXTENSION_S 600u
 #define OTA_DEFAULT_PROGRESS_TIMEOUT_S 60u
 #define OTA_WRITER_STOP_TIMEOUT_MS 5000u
 #define OTA_BLE_TEARDOWN_TIMEOUT_MS 10000u
@@ -101,6 +103,16 @@ static const char *reset_reason_str(esp_reset_reason_t reason)
         return "BROWNOUT";
     case ESP_RST_SDIO:
         return "SDIO";
+    case ESP_RST_USB:
+        return "USB";
+    case ESP_RST_JTAG:
+        return "JTAG";
+    case ESP_RST_EFUSE:
+        return "EFUSE";
+    case ESP_RST_PWR_GLITCH:
+        return "PWR_GLITCH";
+    case ESP_RST_CPU_LOCKUP:
+        return "CPU_LOCKUP";
     default:
         return "UNKNOWN";
     }
@@ -546,12 +558,29 @@ void ota_window_process(void)
     }
 
     const uint32_t window_ms = s_window_s * 1000u;
-    while ((uint32_t)(ota_now_ms() - s_start_ms) < window_ms) {
+    const uint32_t extension_ms = OTA_CONNECTED_EXTENSION_S * 1000u;
+    bool extension_logged = false;
+    for (;;) {
+        const uint32_t elapsed_ms = (uint32_t)(ota_now_ms() - s_start_ms);
+        const bool connected = esp_ble_ota_is_connected();
+        if (!ota_window_should_continue(elapsed_ms, window_ms, extension_ms, connected)) {
+            if (connected && elapsed_ms >= window_ms + extension_ms) {
+                ESP_LOGW(TAG, "BLE OTA connected extension limit (%" PRIu32 " s) reached; stopping BLE",
+                         (uint32_t)OTA_CONNECTED_EXTENSION_S);
+            } else {
+                ESP_LOGI(TAG, "BLE OTA window expired; stopping BLE");
+            }
+            break;
+        }
+        if (connected && elapsed_ms >= window_ms && !extension_logged) {
+            ESP_LOGI(TAG, "BLE OTA window extended while connected (max +%" PRIu32 " s)",
+                     (uint32_t)OTA_CONNECTED_EXTENSION_S);
+            extension_logged = true;
+        }
         vTaskDelay(pdMS_TO_TICKS(100));
         esp_task_wdt_reset();
     }
 
-    ESP_LOGI(TAG, "BLE OTA window expired; stopping BLE");
     ota_shutdown_bounded();
 }
 

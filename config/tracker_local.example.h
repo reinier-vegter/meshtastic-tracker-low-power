@@ -51,6 +51,10 @@
 /* Charging latch and low-battery thresholds (mV). Li-ion/LiPo defaults. */
 #define TRACKER_BATTERY_CHARGING_ENTER_MV 4200
 #define TRACKER_BATTERY_CHARGING_EXIT_MV 4100
+/* Below this voltage treat the battery as absent (USB bench power): skip
+ * low-battery protection, telemetry and deep sleep. 0 disables. Must be
+ * below TRACKER_BATTERY_LOW_BATT_MV when nonzero. */
+#define TRACKER_BATTERY_ABSENT_MV 0
 #define TRACKER_BATTERY_LOW_BATT_MV 3100
 #define TRACKER_BATTERY_LOW_BATT_CONFIRM_COUNT 3
 #define TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S 60
@@ -66,10 +70,12 @@
 #define TRACKER_BATTERY_OCV_MV 12650, 12570, 12490, 12410, 12320, 12240, 12170, 12100, 12020, 11960, 11890
 #define TRACKER_BATTERY_CHARGING_ENTER_MV 13200
 #define TRACKER_BATTERY_CHARGING_EXIT_MV 13000
+#define TRACKER_BATTERY_ABSENT_MV 6000
 #define TRACKER_BATTERY_LOW_BATT_MV 11890
  */
 
-/* BLE OTA window (cold boot only) and progress timeout, seconds. */
+/* BLE OTA base window (cold boot only; connected extension adds up to 600 s) and
+ * progress timeout, seconds. */
 #define TRACKER_OTA_WINDOW_S 300
 #define TRACKER_OTA_PROGRESS_TIMEOUT_S 60
 

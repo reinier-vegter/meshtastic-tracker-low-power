@@ -60,6 +60,7 @@ typedef struct {
     uint16_t charging_enter_mv;
     uint16_t charging_exit_mv;
 
+    uint16_t battery_absent_mv; /* below this = no battery (USB bench), 0 = disabled */
     uint16_t low_batt_mv;
     uint8_t low_batt_confirm_count;
     uint16_t low_batt_confirm_delay_s;

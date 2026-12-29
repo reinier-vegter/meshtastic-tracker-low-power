@@ -156,6 +156,16 @@ esp_err_t esp_ble_ota_set_passkey(uint32_t passkey);
  */
 esp_err_t esp_ble_ota_host_init(void);
 
+#ifndef CONFIG_OTA_WITH_PROTOCOMM
+/**
+ * @brief           Whether at least one BLE connection is currently established.
+ *                  NimBLE non-protocomm OTA profile only.
+ *
+ * @return          true if one or more GAP connections are active.
+ */
+bool esp_ble_ota_is_connected(void);
+#endif
+
 /**
  * @brief           This function is called to register ble ota receive firmware data callback function
  *

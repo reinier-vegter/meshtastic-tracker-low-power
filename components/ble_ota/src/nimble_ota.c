@@ -104,6 +104,7 @@ esp_ble_ota_notification_check_t ota_notification = {
 static uint8_t own_addr_type;
 
 static uint16_t connection_handle;
+static volatile uint16_t connection_count;
 static uint16_t attribute_handle;
 static uint32_t ota_passkey;
 static bool ota_passkey_set;
@@ -974,6 +975,7 @@ esp_ble_ota_gap_event(struct ble_gap_event *event, void *arg)
             assert(rc == 0);
             esp_ble_ota_print_conn_desc(&desc);
             connection_handle = event->connect.conn_handle;
+            connection_count++;
             rc = ble_gap_security_initiate(connection_handle);
             if (rc != 0 && rc != BLE_HS_EALREADY) {
                 ESP_LOGW(TAG, "ble_gap_security_initiate failed: rc=%d", rc);
@@ -992,6 +994,9 @@ esp_ble_ota_gap_event(struct ble_gap_event *event, void *arg)
     case BLE_GAP_EVENT_DISCONNECT:
         ESP_LOGI(TAG, "disconnect; reason=%d ", event->disconnect.reason);
         esp_ble_ota_print_conn_desc(&event->disconnect.conn);
+        if (connection_count > 0) {
+            connection_count--;
+        }
 
         /* Connection terminated; resume advertising. */
 #if CONFIG_EXAMPLE_EXTENDED_ADV
@@ -1158,6 +1163,12 @@ void esp_ble_ota_host_task(void *param)
     nimble_port_freertos_deinit();
 }
 
+bool
+esp_ble_ota_is_connected(void)
+{
+    return connection_count > 0;
+}
+
 esp_err_t
 esp_ble_ota_set_passkey(uint32_t passkey)
 {
@@ -1222,6 +1233,8 @@ esp_ble_ota_host_init(void)
     /* Set the default device name. */
     rc = ble_svc_gap_device_name_set("nimble-ble-ota");
     assert(rc == 0);
+
+    connection_count = 0;
 
     /* XXX Need to have template for store */
     ble_store_config_init();
