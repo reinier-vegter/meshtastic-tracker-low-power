@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1180" width="1600" height="1180" role="img" aria-label="Vereenvoudigde en kleurgecodeerde stripboard-layout voor Heltec V4">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1180" width="1600" height="1180" role="img" aria-label="Simplified, colour-coded stripboard layout for Heltec V4">
   <style>
     svg{background:#fff;font-family:Arial,Helvetica,sans-serif}
     .title{fill:#172033;font-size:31px;font-weight:700}
@@ -28,20 +28,20 @@
     .white{fill:#fff;font-size:14px;font-weight:700}
   </style>
 
-  <text x="36" y="43" class="title">Stripboard-layout — Heltec V4 accuvoltage</text>
-  <text x="36" y="72" class="subtitle">Volg de stappen van boven naar beneden. Elke horizontale koperstrook verbindt alle gaten in die rij.</text>
+  <text x="36" y="43" class="title">Stripboard layout — Heltec V4 battery voltage</text>
+  <text x="36" y="72" class="subtitle">Follow the steps from top to bottom. Each horizontal copper strip connects all holes in that row.</text>
 
   <!-- Main board view -->
   <circle cx="54" cy="119" r="17" class="step"/><text x="49" y="124" class="white">1</text>
-  <text x="82" y="126" class="heading">Plaats de onderdelen op de componentzijde</text>
-  <text x="82" y="151" class="small">Bovenaanzicht · 30 kolommen × 4 stroken · raster 2,54 mm · getekend als plaatsingsplan, niet op ware maat</text>
+  <text x="82" y="126" class="heading">Place the components on the component side</text>
+  <text x="82" y="151" class="small">Top view · 30 columns × 4 strips · 2.54 mm pitch · drawn as a placement plan, not to scale</text>
 
   <rect x="182" y="184" width="916" height="478" rx="10" class="board"/>
-  <text x="106" y="215" class="small">Kolom:</text>
+  <text x="106" y="215" class="small">Column:</text>
 
   <!-- Row labels -->
-  <rect x="20" y="267" width="150" height="44" rx="8" class="netA"/><text x="34" y="295" class="red">A  +12V na F1</text>
-  <rect x="20" y="347" width="150" height="44" rx="8" class="netB"/><text x="34" y="375" fill="#9a6400" font-size="14" font-weight="700">B  R1-knoop</text>
+  <rect x="20" y="267" width="150" height="44" rx="8" class="netA"/><text x="34" y="295" class="red">A  +12 V after F1</text>
+  <rect x="20" y="347" width="150" height="44" rx="8" class="netB"/><text x="34" y="375" fill="#9a6400" font-size="14" font-weight="700">B  R1 node</text>
   <rect x="20" y="427" width="150" height="44" rx="8" class="netC"/><text x="34" y="455" class="blue">C  SENSE</text>
   <rect x="20" y="507" width="150" height="44" rx="8" class="netD"/><text x="34" y="535" class="black">D  GND</text>
 
@@ -63,7 +63,7 @@
 
   <!-- Fused positive wire and labeled external terminal -->
   <circle cx="236" cy="289" r="11" class="netA"/><text x="231" y="294" font-size="13" font-weight="700" fill="#b72f2f">+</text>
-  <text x="205" y="265" class="tiny">IN +12F</text>
+  <text x="205" y="265" class="tiny">IN +12 V</text>
   <!-- R1a: row A to row B at column 7 -->
   <path class="wire" d="M386 289V306 M386 352V369"/>
   <rect x="371" y="306" width="30" height="46" rx="11" class="res"/>
@@ -87,42 +87,42 @@
   <path class="wire" d="M896 449V465 M896 513V529"/>
   <rect x="880" y="465" width="32" height="48" rx="13" class="diode"/>
   <path class="band" d="M881 473H911"/>
-  <text x="923" y="482" class="bold">D7 optioneel</text><text x="923" y="503" class="small">streep naar C</text>
+  <text x="923" y="482" class="bold">D7 optional</text><text x="923" y="503" class="small">band to C</text>
 
   <!-- Board hookup markers -->
   <circle cx="236" cy="449" r="11" class="netC"/><text x="231" y="454" class="blue">C</text>
   <circle cx="236" cy="529" r="11" class="netD"/><text x="231" y="534" class="black">D</text>
   <circle cx="1046" cy="449" r="11" class="netC"/><text x="1041" y="454" class="blue">C</text>
   <circle cx="1046" cy="529" r="11" class="netD"/><text x="1041" y="534" class="black">D</text>
-  <text x="924" y="430" class="blue">naar GPIO6</text><text x="981" y="559" class="black">naar GND</text>
-  <text x="206" y="584" class="small">A–D zijn vier losse, doorlopende koperstroken. Geen stroken doorsnijden.</text>
-  <text x="206" y="610" class="small">Kolommen tellen van links naar rechts, gezien vanaf de componentzijde. De afbeelding is niet op ware maat.</text>
-  <text x="206" y="638" class="small">R1a en R1b staan in serie via B; R2, C1 en D7 zitten tussen C en D.</text>
+  <text x="924" y="430" class="blue">to GPIO6</text><text x="981" y="559" class="black">to GND</text>
+  <text x="206" y="584" class="small">A–D are four separate, continuous copper strips. No track cuts needed.</text>
+  <text x="206" y="610" class="small">Count columns from left to right, viewed from the component side. The drawing is not to scale.</text>
+  <text x="206" y="638" class="small">R1a and R1b are in series via B; R2, C1 and D7 sit between C and D.</text>
 
   <!-- Right panel: connection legend -->
   <rect x="1130" y="184" width="438" height="478" rx="10" class="panel"/>
   <circle cx="1160" cy="218" r="17" class="step"/><text x="1155" y="223" class="white">2</text>
-  <text x="1188" y="225" class="heading">Sluit de draden aan</text>
-  <text x="1154" y="264" class="red">ROOD — accu+ → F1 1 A traag → baan A</text>
-  <text x="1154" y="295" class="red">ROOD — USB-lader 12 V-in+ → baan A</text>
-  <text x="1154" y="326" class="black">ZWART — accu− en lader-GND → baan D</text>
-  <text x="1154" y="357" class="blue">BLAUW — baan C → Heltec GPIO6</text>
-  <text x="1154" y="388" class="black">ZWART — baan D → Heltec GND</text>
-  <text x="1154" y="419" class="blue">USB — lader 5 V → Heltec USB</text>
+  <text x="1188" y="225" class="heading">Connect the wires</text>
+  <text x="1154" y="264" class="red">RED — battery+ → F1 1 A slow-blow → track A</text>
+  <text x="1154" y="295" class="red">RED — USB charger 12 V input+ → track A</text>
+  <text x="1154" y="326" class="black">BLACK — battery− and charger GND → track D</text>
+  <text x="1154" y="357" class="blue">BLUE — track C → Heltec GPIO6</text>
+  <text x="1154" y="388" class="black">BLACK — track D → Heltec GND</text>
+  <text x="1154" y="419" class="blue">USB — charger 5 V → Heltec USB</text>
   <path d="M1154 441H1544" stroke="#c8d0dc" stroke-width="1.5"/>
-  <text x="1154" y="471" class="bold">Belangrijk</text>
-  <text x="1154" y="497" class="small">Accu−, lader-GND en Heltec-GND moeten</text>
-  <text x="1154" y="518" class="small">elektrisch verbonden zijn. Controleer dit</text>
-  <text x="1154" y="539" class="small">met een multimeter bij de USB-autolader.</text>
-  <text x="1154" y="577" class="small">F1 zit inline vóór baan A, dicht bij de accu.</text>
-  <text x="1154" y="602" class="small">Meetpunt C gaat alleen naar GPIO6 en de</text>
-  <text x="1154" y="623" class="small">twee begrenzingstakken; niet naar 5 V.</text>
+  <text x="1154" y="471" class="bold">Important</text>
+  <text x="1154" y="497" class="small">Battery−, charger GND and Heltec GND must</text>
+  <text x="1154" y="518" class="small">be electrically connected. Check this</text>
+  <text x="1154" y="539" class="small">with a multimeter at the USB car charger.</text>
+  <text x="1154" y="577" class="small">F1 sits inline before track A, close to the battery.</text>
+  <text x="1154" y="602" class="small">Sense point C only goes to GPIO6 and the</text>
+  <text x="1154" y="623" class="small">two clamp branches; not to 5 V.</text>
 
   <!-- Separate diode string -->
   <circle cx="54" cy="706" r="17" class="step"/><text x="49" y="711" class="white">3</text>
-  <text x="82" y="713" class="heading">Maak de diodeketen apart en verbind de uiteinden met C en D</text>
+  <text x="82" y="713" class="heading">Build the diode chain separately and connect its ends to C and D</text>
   <rect x="82" y="737" width="1016" height="154" rx="10" class="panel"/>
-  <text x="110" y="770" class="blue">C / MEETPUNT</text>
+  <text x="110" y="770" class="blue">C / SENSE POINT</text>
   <text x="941" y="770" class="black">D / GND</text>
   <path class="wire" d="M252 812H294 M380 812H414 M500 812H534 M620 812H654 M740 812H774 M860 812H905"/>
   <rect x="294" y="793" width="86" height="38" rx="13" class="diode"/><path class="band" d="M365 793V831"/>
@@ -132,12 +132,12 @@
   <rect x="774" y="793" width="86" height="38" rx="13" class="diode"/><path class="band" d="M845 793V831"/>
   <text x="321" y="856" class="tiny">D2</text><text x="441" y="856" class="tiny">D3</text>
   <text x="561" y="856" class="tiny">D4</text><text x="681" y="856" class="tiny">D5</text><text x="801" y="856" class="tiny">D6</text>
-  <text x="110" y="878" class="small">5× 1N914/1N4148 in serie; elke zwarte band wijst naar D/GND. Isoleer de tussenverbindingen.</text>
+  <text x="110" y="878" class="small">5× 1N914/1N4148 in series; each black band points to D/GND. Insulate the intermediate joints.</text>
 
   <!-- Copper side -->
   <rect x="1130" y="737" width="438" height="154" rx="10" class="panel"/>
-  <text x="1154" y="772" class="heading">Achterzijde: koperbanen</text>
-  <text x="1154" y="798" class="small">Alle vier banen blijven heel.</text>
+  <text x="1154" y="772" class="heading">Back side: copper tracks</text>
+  <text x="1154" y="798" class="small">All four tracks stay continuous.</text>
   <path class="track" d="M1168 824H1475"/><path class="track" d="M1168 843H1475"/>
   <path class="track" d="M1168 862H1475"/><path class="track" d="M1168 881H1475"/>
   <text x="1490" y="829" class="tiny">A</text><text x="1490" y="848" class="tiny">B</text>
@@ -145,10 +145,10 @@
 
   <!-- Quick test and limitations -->
   <rect x="82" y="920" width="1486" height="215" rx="10" fill="#fff9ed" stroke="#dfc58e" stroke-width="1.6"/>
-  <text x="108" y="956" class="heading">Controle vóór je GPIO6 aansluit</text>
-  <text x="108" y="987" class="label">1. Meet de weerstanden en controleer dat baan A, B, C en D onderling geen kortsluiting hebben.</text>
-  <text x="108" y="1015" class="label">2. Voed met gezekerde 12–13 V terwijl GPIO6 los is. Meet tussen C en D: Vin ÷ 16,1.</text>
-  <text x="108" y="1043" class="label">3. Bij 12,6 V hoort ongeveer 0,783 V. Schakel uit; verbind C met GPIO6 en D met Heltec-GND.</text>
-  <text x="108" y="1083" class="warn">Geen TVS of ompoolbeveiliging: deze experimenteer-layout is niet bestand tegen automotive load-dump of zware surges.</text>
-  <text x="108" y="1108" class="warn">D2–D6 is een grove, niet-gegarandeerde clamp; beschermt de USB-lader/voeding niet.</text>
+  <text x="108" y="956" class="heading">Check before connecting GPIO6</text>
+  <text x="108" y="987" class="label">1. Measure the resistors and check that tracks A, B, C and D are not shorted to each other.</text>
+  <text x="108" y="1015" class="label">2. Power with a fused 12–13 V supply while GPIO6 is disconnected. Measure between C and D: Vin ÷ 16.1.</text>
+  <text x="108" y="1043" class="label">3. At 12.6 V expect about 0.783 V. Power off; connect C to GPIO6 and D to Heltec GND.</text>
+  <text x="108" y="1083" class="warn">No TVS or reverse-polarity protection: this experimental layout is not rated for automotive load-dump or heavy surges.</text>
+  <text x="108" y="1108" class="warn">D2–D6 is a coarse, non-guaranteed clamp; it does not protect the USB charger/supply.</text>
 </svg>

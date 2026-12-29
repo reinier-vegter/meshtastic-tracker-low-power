@@ -6,9 +6,9 @@ GPIO6 / ADC1_CH5. No external ADC is needed.
 ## Diagrams
 
 - [`heltec-v4-12v-schema.svg`](heltec-v4-12v-schema.svg) / [`heltec-v4-12v-schema.png`](heltec-v4-12v-schema.png)
-  — electrical schematic (diagram labels are in Dutch).
+  — electrical schematic.
 - [`heltec-v4-stripboard.svg`](heltec-v4-stripboard.svg) / [`heltec-v4-stripboard.png`](heltec-v4-stripboard.png)
-  — stripboard placement layout (diagram labels are in Dutch).
+  — stripboard placement layout.
 
 ## How it works
 
