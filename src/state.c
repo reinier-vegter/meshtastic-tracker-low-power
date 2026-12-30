@@ -27,6 +27,7 @@ void state_init(bool deep_sleep_wake)
         g_rtc_state.low_batt_count = 0;
         g_rtc_state.packet_id = 0;
         g_rtc_state.uptime_s = 0;
+        g_rtc_state.fast_hold_until_s = 0;
         g_rtc_state.nodeinfo_sent = false;
         g_rtc_state.nodeinfo_sent_uptime_s = 0;
     }
@@ -35,6 +36,7 @@ void state_init(bool deep_sleep_wake)
         g_rtc_state.packet_id = seed_packet_id();
         g_rtc_state.low_batt_count = 0;
         g_rtc_state.charging_latched = false;
+        g_rtc_state.fast_hold_until_s = 0;
     }
 }
 

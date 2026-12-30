@@ -45,7 +45,7 @@ divider select one flavour in `config/tracker_local.h`:
 ```
 
 The profile supplies GPIO6 / ADC1_CH5, no control pin, 2.5 dB attenuation, multiplier 16.44, the
-OCV table, charging thresholds (> 13.2 V enter / < 13.0 V exit), absent floor 6000 mV, and
+OCV table, charging thresholds (> 13.0 V enter / < 12.8 V exit), absent floor 6000 mV, and
 low-battery protection at 10 % SoC (cutoff 11.96 V flooded / 11.88 V AGM-gel; recovery 20 % =
 12.02 V / 11.96 V) with hourly recovery checks. The AGM/gel curve (12.85 V at 100 % down to
 11.80 V at 0 %) is a generic marine approximation; if the battery maker publishes a curve, override

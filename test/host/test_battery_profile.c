@@ -97,7 +97,7 @@ static int test_lead_acid(void)
     CHECK(p.adc_atten_db == 2.5f);
     CHECK(p.adc_multiplier > 16.43f && p.adc_multiplier < 16.45f);
     CHECK(memcmp(p.ocv_mv, flooded, sizeof(flooded)) == 0);
-    CHECK(p.charging_enter_mv == 13200 && p.charging_exit_mv == 13000);
+    CHECK(p.charging_enter_mv == 13000 && p.charging_exit_mv == 12800);
     CHECK(p.absent_mv == 6000);
     CHECK(p.low_batt_pct == 10);
     CHECK(p.low_batt_recovery_delta_pct == 10);
@@ -113,7 +113,7 @@ static int test_lead_acid(void)
     CHECK(p.gpio == 6 && p.adc_channel == 5 && p.ctrl_gpio == -1);
     CHECK(p.adc_multiplier > 16.43f && p.adc_multiplier < 16.45f);
     CHECK(memcmp(p.ocv_mv, agm, sizeof(agm)) == 0);
-    CHECK(p.charging_enter_mv == 13200 && p.charging_exit_mv == 13000);
+    CHECK(p.charging_enter_mv == 13000 && p.charging_exit_mv == 12800);
     CHECK(p.absent_mv == 6000);
     CHECK(p.low_batt_pct == 10);
     CHECK(p.low_batt_recovery_delta_pct == 10);

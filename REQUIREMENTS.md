@@ -77,14 +77,14 @@ No other wakeups or background tasks are allowed. The only exception is the cold
   must match the V4 solar input (5 V-class; not a 12 V panel).
 - `"lead_acid_12v"`: external divider on GPIO6 / ADC1_CH5, no control pin, 2.5 dB attenuation,
   multiplier 16.44 (calibrated); 11-point flooded/wet-cell OCV table (12650, 12570, 12490, 12410,
-  12320, 12240, 12170, 12100, 12020, 11960, 11890 mV); charging enter > 13.2 V / exit < 13.0 V;
+  12320, 12240, 12170, 12100, 12020, 11960, 11890 mV); charging enter > 13.0 V / exit < 12.8 V;
   absent floor 6000 mV.
 - `"agm_gel_12v"`: same 12 V divider hardware; generic AGM/gel approximation 12850, 12750, 12650,
   12540, 12420, 12300, 12180, 12060, 11960, 11880, 11800 mV (anchored to marine AGM/gel charts:
   100 % ~12.85 V, 75 % ~12.6 V, 50 % ~12.3 V, 25 % ~12.0 V, 0 % ~11.8 V; manufacturer-specific
-  curves vary and are overridden). Charging 13.2/13.0 V; absent floor 6000 mV.
+  curves vary and are overridden). Charging 13.0/12.8 V; absent floor 6000 mV.
 - Charging detection is a voltage latch in RTC memory with hysteresis, used only while enabled:
-  - 12 V flooded/AGM/gel profiles: enter > 13.2 V, exit < 13.0 V (works with charger/alternator);
+  - 12 V flooded/AGM/gel profiles: enter > 13.0 V, exit < 12.8 V (works with charger/alternator);
   - 1S Li-ion profiles: disabled by default (0/0), because a Li-ion charger clamps at 4.2 V which
     is also a full cell's resting voltage; firmware/board expose no VBUS or charger-status signal
     on Heltec V4. Advanced override can set thresholds;
@@ -101,13 +101,17 @@ No other wakeups or background tasks are allowed. The only exception is the cold
 
 ### FR-6 — Wake interval
 After a normal cycle, the next deep-sleep interval is:
-- 300 s if the charging latch is enabled and set, or if the distance between this valid fix and
-  the last transmitted position exceeds the movement threshold (default 100 m);
+- 300 s if the charging latch is enabled and set, if the distance between this valid fix and
+  the last transmitted position exceeds the movement threshold (default 100 m), or while the
+  fast-mode hold is active;
 - 900 s otherwise.
+- The fast-mode hold keeps 300 s for 1800 s after the last cycle with charging set or movement
+  detected; each such cycle refreshes it, and failed fixes or sub-threshold movement samples do
+  not clear it.
 - Charging-based fast interval is active for the 12 V flooded/AGM/gel profiles by default; for
   1S Li-ion profiles charging detection is off by default, so only movement triggers fast mode.
 - The movement reference is updated on every valid transmitted position.
-- With no valid fix, only the charging state decides the interval.
+- With no valid fix, the charging state and any active fast-mode hold decide the interval.
 
 ### FR-7 — Low-battery protection (recoverable sleep by default)
 - Low-battery cutoff is profile-driven by `TRACKER_BATTERY_LOW_BATT_PCT` (0–95 %): default 0 %
@@ -190,7 +194,7 @@ After a normal cycle, the next deep-sleep interval is:
 - All waits are bounded: UART/NMEA, SX1262 BUSY, BLE, fix timeout. A watchdog is enabled.
 - Every timer wake must reach deep sleep, including on GNSS, radio or ADC failure.
 - No transmission with invalid coordinates; no transmission while in low-battery protection.
-- RTC-retained state (charging latch, last position, counters) is validated on every boot (cold boot, reset and deep-sleep wake).
+- RTC-retained state (charging latch, fast-mode hold deadline, last position, counters) is validated on every boot (cold boot, reset and deep-sleep wake).
 - OTA failure cannot leave the tracker without a bootable image (rollback, FR-9).
 
 ### NFR-4 — Compatibility
@@ -236,11 +240,12 @@ The OLED is not used in normal operation. The RF FEM power and mode pins must be
 | Board | Heltec WiFi LoRa 32 V4 (`TRACKER_BOARD_INDEX` 0 / `pio run -e heltec_v4`); generated envs in `boards/meshtastic/envs.ini` |
 | Default wake interval | 900 s |
 | Fast wake interval | 300 s |
+| Fast-mode hold | 1800 s after the last charging/movement sample |
 | Movement threshold | 100 m |
 | Battery flavour | `TRACKER_BATTERY_TYPE "liion_usb"` (template default); choices `"none"`, `"liion_usb"`, `"liion_solar"`, `"lead_acid_12v"`, `"agm_gel_12v"` |
 | Battery sensing | Li-ion: GPIO1 / ADC1_CH0, ADC_CTRL GPIO37 active high, 2.5 dB atten, multiplier 5.1205, 11-point Li-ion OCV 4190..3100 mV. 12 V: GPIO6 / ADC1_CH5, 2.5 dB atten, multiplier 16.44, flooded 12650..11890 mV or AGM/gel 12850..11800 mV |
 | Battery none | `"none"`: no measurement, telemetry, charging latch or low-battery protection; normal timer deep sleep |
-| Charging enter / exit | 12 V flooded/AGM/gel profiles > 13.2 V / < 13.0 V; 1S Li-ion profiles disabled (0/0) |
+| Charging enter / exit | 12 V flooded/AGM/gel profiles > 13.0 V / < 12.8 V; 1S Li-ion profiles disabled (0/0) |
 | Low-battery cutoff | Li-ion 0 % = 3100 mV (recovery 3200 mV); flooded 10 % = 11960 mV (recovery 12020 mV); AGM/gel 10 % = 11880 mV (recovery 11960 mV); overridable via `TRACKER_BATTERY_LOW_BATT_PCT` 0–95 |
 | Low-battery confirmation | `confirm_count` 3, `confirm_delay_s` 60; any sample >= cutoff cancels |
 | Low-battery result | Recoverable deep sleep with hourly battery recheck (`TRACKER_BATTERY_RECHECK_S` 3600), resume at recovery threshold; `TRACKER_BATTERY_HARD_OFF 1` selects permanent no-wakeup sleep until reset/power cycle |
@@ -273,7 +278,7 @@ Broadcast packet on the private channel, all multi-byte fields little-endian:
 
 ## 7. Verification
 
-- Bench: deep-sleep and average current measurement over ≥ 24 h; GNSS hot/cold fix timing and both power strategies; charging latch checked with a bench supply (13.2 V / 13.0 V thresholds); GPIO hold keeps the L76K in the chosen state across deep sleep.
+- Bench: deep-sleep and average current measurement over ≥ 24 h; GNSS hot/cold fix timing and both power strategies; charging latch checked with a bench supply (13.0 V / 12.8 V thresholds); GPIO hold keeps the L76K in the chosen state across deep sleep.
 - Reset matrix: power-on and reset-pin boot advertise BLE for 300 s; timer wake, `esp_restart()`, task watchdog and brownout do not enable BLE; a pending OTA image confirms after the first successful normal cycle or rolls back.
 - Battery profiles: each flavour selects the documented pins/ADC/OCV/policy; custom override order (profile → overrides → OCV validation → threshold derivation) covered by host tests; AGM/gel curve points and derived 10 %/20 % thresholds tested; Li-ion 0 %/5 % thresholds tested.
 - Low-battery: below cutoff the initial sample plus three 60 s re-checks skip GNSS/TX; transient recovery cancels confirmation; persistent low enters hibernating deep sleep (GNSS/FEM/radio/BLE off, no TX) with hourly voltage-only rechecks; recovery at/above the +5 % threshold resumes a normal cycle using the cold GNSS timeout; failed measurement during confirm/hibernate never resumes TX; `HARD_OFF=1` has no timer wake; absent battery and PC USB host override paths behave as specified; hardware reset with voltage restored resumes operation.
@@ -281,5 +286,5 @@ Broadcast packet on the private channel, all multi-byte fields little-endian:
 - On air: a Meshtastic 2.7.26 receiver gets position and telemetry from the tracker on the private channel; Home Assistant device tracker and battery sensors update; captured frame compared with the 2.7.26 spec including `relay_node = node & 0xFF`, and packet IDs differ across reset cycles.
 - OTA: official ESP BLE OTA Android app prompts for the 6-digit PIN via Android's system pairing dialog and flashes a new `.bin` inside the cold-boot window; wrong/cancelled PIN and unauthenticated characteristic/CCCD access are rejected; reconnect prompts again; no PIN appears in logs; disconnect mid-transfer aborts within the progress timeout, keeps the previous image bootable, stops BLE and reaches deep sleep; failed image rolls back; the new image runs with its compiled-in configuration and NVS is untouched; timer wake confirms BLE stays off.
 - No valid configuration: with a valid OTA passkey the node never transmits but a cold boot still offers authenticated BLE OTA; with an invalid OTA passkey BLE is not initialized (normal tracking still runs if ordinary config is valid; otherwise USB recovery is required); a timer wake reaches deep sleep.
-- Soak: several days on battery, verifying cadence (900 s default, 300 s while charging or moving) and no unexpected wakeups.
+- Soak: several days on battery, verifying cadence (900 s default, 300 s while charging or moving, and the 1800 s fast hold after activity) and no unexpected wakeups.
 - Board catalog: `sync_boards.py --check` reports the catalog up to date and deterministic; host tests cover canonical `heltec_v4` parity (including VEXT unmanaged), catalog invariants (soc/flash/radio/FEM/GNSS/battery), board selection by `TRACKER_BOARD_INDEX`, battery precedence (board wiring, custom OCV, explicit 12 V wiring, user overrides), no-ADC board rejection, and the sync tool's synthetic fail-closed/canonicalization fixtures. Build a representative sample of generated envs (4 MB and 16 MB, Xtensa and RISC-V, radio variants, FEM and non-FEM) and record only actually built envs as `compile-tested`; all other board hardware remains unverified.

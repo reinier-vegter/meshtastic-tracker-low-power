@@ -97,17 +97,17 @@ int main(void)
     CHECK(!battery_ocv_mv_for_pct(50, ocv_two, 1, &mv));
     CHECK(!battery_ocv_mv_for_pct(101, ocv_two, 2, &mv));
 
-    /* Charging latch hysteresis: enter > 13200, exit < 13000. */
-    CHECK(!charging_latch_update(false, 13200, 13200, 13000)); /* == enter stays */
-    CHECK(charging_latch_update(false, 13201, 13200, 13000));  /* > enter latches */
-    CHECK(charging_latch_update(true, 13201, 13200, 13000));   /* stays latched */
-    CHECK(charging_latch_update(true, 13100, 13200, 13000));   /* between keeps latched */
-    CHECK(charging_latch_update(true, 13000, 13200, 13000));   /* == exit stays latched */
-    CHECK(!charging_latch_update(true, 12999, 13200, 13000));  /* < exit clears */
-    CHECK(!charging_latch_update(false, 12999, 13200, 13000)); /* stays unlatched */
-    CHECK(!charging_latch_update(false, 13000, 13200, 13000)); /* == exit unlatched stays */
-    CHECK(!charging_latch_update(false, 13100, 13200, 13000)); /* between unlatched stays */
-    CHECK(charging_latch_update(true, 13900, 13200, 13000));   /* high stays latched */
+    /* Charging latch hysteresis: enter > 13000, exit < 12800. */
+    CHECK(!charging_latch_update(false, 13000, 13000, 12800)); /* == enter stays */
+    CHECK(charging_latch_update(false, 13001, 13000, 12800));  /* > enter latches */
+    CHECK(charging_latch_update(true, 13001, 13000, 12800));   /* stays latched */
+    CHECK(charging_latch_update(true, 12900, 13000, 12800));   /* between keeps latched */
+    CHECK(charging_latch_update(true, 12800, 13000, 12800));   /* == exit stays latched */
+    CHECK(!charging_latch_update(true, 12799, 13000, 12800));  /* < exit clears */
+    CHECK(!charging_latch_update(false, 12799, 13000, 12800)); /* stays unlatched */
+    CHECK(!charging_latch_update(false, 12800, 13000, 12800)); /* == exit unlatched stays */
+    CHECK(!charging_latch_update(false, 12900, 13000, 12800)); /* between unlatched stays */
+    CHECK(charging_latch_update(true, 13700, 13000, 12800));   /* high stays latched */
 
     printf("battery_math: all checks passed\n");
     return 0;

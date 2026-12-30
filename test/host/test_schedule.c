@@ -66,6 +66,52 @@ static int test_interval(void)
     return 0;
 }
 
+static int test_fast_hold(void)
+{
+    uint32_t until = 0;
+
+    /* Cold start: no previous activity means no hold. */
+    CHECK(!schedule_fast_hold_update(false, false, 0, &until));
+    CHECK(until == 0);
+
+    /* Movement refreshes the deadline; the current sample itself is fast. */
+    CHECK(!schedule_fast_hold_update(false, true, 900, &until));
+    CHECK(until == 900 + SCHEDULE_FAST_HOLD_S);
+
+    /* A failed fix or sub-threshold cycle keeps fast mode through the deadline. */
+    bool hold = schedule_fast_hold_update(false, false, 1200, &until);
+    CHECK(hold);
+    CHECK(schedule_interval_s(900, 300, false, hold) == 300);
+    CHECK(schedule_fast_hold_update(false, false, 900 + SCHEDULE_FAST_HOLD_S - 1, &until));
+
+    /* Exact deadline and beyond fall back to the default interval. */
+    CHECK(!schedule_fast_hold_update(false, false, 900 + SCHEDULE_FAST_HOLD_S, &until));
+    CHECK(!schedule_fast_hold_update(false, false, 900 + SCHEDULE_FAST_HOLD_S + 300, &until));
+
+    /* Charging also refreshes the deadline. */
+    CHECK(!schedule_fast_hold_update(true, false, 5000, &until));
+    CHECK(until == 5000 + SCHEDULE_FAST_HOLD_S);
+    CHECK(schedule_fast_hold_update(false, false, 5100, &until));
+
+    /* Fresh movement refreshes an already active hold. */
+    CHECK(!schedule_fast_hold_update(false, true, 5200, &until));
+    CHECK(until == 5200 + SCHEDULE_FAST_HOLD_S);
+    CHECK(schedule_fast_hold_update(false, false, until - 1, &until));
+
+    /* Deadline comparison survives uptime wraparound. */
+    until = 0;
+    const uint32_t start = UINT32_MAX - 100;
+    CHECK(!schedule_fast_hold_update(false, true, start, &until));
+    CHECK(until == start + SCHEDULE_FAST_HOLD_S);
+    CHECK(schedule_fast_hold_update(false, false, 200, &until));
+    CHECK(!schedule_fast_hold_update(false, false, until, &until));
+
+    /* NULL deadline reports no hold instead of crashing. */
+    CHECK(!schedule_fast_hold_update(false, false, 0, NULL));
+    CHECK(!schedule_fast_hold_update(false, true, 100, NULL));
+    return 0;
+}
+
 static int test_low_batt(void)
 {
     uint8_t count = 0;
@@ -194,7 +240,8 @@ static int test_low_batt_hibernate(void)
 
 int main(void)
 {
-    if (test_distance() || test_interval() || test_low_batt() || test_low_batt_hibernate()) {
+    if (test_distance() || test_interval() || test_fast_hold() || test_low_batt() ||
+        test_low_batt_hibernate()) {
         return 1;
     }
     printf("test_schedule: PASS\n");

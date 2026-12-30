@@ -290,13 +290,17 @@ void app_main(void)
 
         ota_confirm_if_pending();
 
+        const bool fast_hold = schedule_fast_hold_update(
+            g_rtc_state.charging_latched, moved, g_rtc_state.uptime_s,
+            &g_rtc_state.fast_hold_until_s);
         interval_s = schedule_interval_s(cfg.interval_default_s, cfg.interval_fast_s,
-                                         g_rtc_state.charging_latched, moved);
+                                         g_rtc_state.charging_latched, moved || fast_hold);
 
-        ESP_LOGI(TAG, "cycle: batt=%s fix=%s moved=%s charging=%s interval=%" PRIu32 " s",
+        ESP_LOGI(TAG, "cycle: batt=%s fix=%s moved=%s charging=%s hold=%s interval=%" PRIu32 " s",
                  battery_absent ? "none" : (batt.valid ? "ok" : (battery_enabled ? "fail" : "off")),
                  have_fix ? "ok" : "none", moved ? "yes" : "no",
-                 g_rtc_state.charging_latched ? "yes" : "no", interval_s);
+                 g_rtc_state.charging_latched ? "yes" : "no", fast_hold ? "yes" : "no",
+                 interval_s);
     }
 
     esp_task_wdt_reset();

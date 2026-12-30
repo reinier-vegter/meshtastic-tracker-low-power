@@ -92,7 +92,9 @@ advanced overrides (see `config/tracker_local.example.h` and `docs/hardware/12v-
 
 - **Normal operation**: wake on a timer (900 s), take a GNSS fix and transmit position plus battery
   telemetry, then deep sleep. While moving (> 100 m) it switches to 300 s. On 12 V profiles it
-  also switches to 300 s while charging is detected.
+  also switches to 300 s while charging is detected. Fast mode is held for 30 minutes after the
+  last movement or charging sample, so a missed GNSS fix or a slow cycle does not drop straight
+  back to 900 s.
 - **Low battery**: if the battery reads below the cutoff, GNSS and radio transmissions are skipped
   and the battery is rechecked after 60 s, up to 3 times (~3 minutes) to ride out transient sags
   such as engine cranking. If it is still low, the tracker deep sleeps with GNSS, radio and BLE
@@ -103,8 +105,8 @@ advanced overrides (see `config/tracker_local.example.h` and `docs/hardware/12v-
 - **Custom cutoff**: uncomment `#define TRACKER_BATTERY_LOW_BATT_PCT 10` (0–95; profile default is
   10 for lead-acid/AGM/gel and 0 for Li-ion) to change the low-battery threshold; recovery is
   10 percentage points above it for lead-acid/AGM/gel and 5 for Li-ion.
-- **Charging detection**: 12 V flooded/AGM/gel profiles detect charging by voltage (> 13.2 V,
-  release < 13.0 V), which works with an alternator or charger. 1S Li-ion profiles leave charging
+- **Charging detection**: 12 V flooded/AGM/gel profiles detect charging by voltage (> 13.0 V,
+  release < 12.8 V), which works with an alternator or charger. 1S Li-ion profiles leave charging
   detection off by default because a Li-ion charger clamps at 4.2 V, the same as a full resting
   cell; Heltec V4 does not expose a charger/USB status pin to the firmware. With detection off,
   fast 300 s reporting is driven by movement only.
@@ -148,7 +150,7 @@ The 12 V battery is measured with a passive 16.1:1 divider feeding GPIO6 (ADC1_C
 Battery+ → F1 → R1a + R1b → GPIO6, with R2 (and C1, D2–D6) from GPIO6 to GND. Battery−, charger,
 sense circuit and Heltec share one GND. Select `#define TRACKER_BATTERY_TYPE "lead_acid_12v"` or
 `"agm_gel_12v"` in `config/tracker_local.h`; the profile supplies GPIO6 / ADC1_CH5, multiplier
-`16.44`, calibrated 2.5 dB ADC, OCV curve, charging 13.2/13.0 V and 10 % low-battery cutoff (with
+`16.44`, calibrated 2.5 dB ADC, OCV curve, charging 13.0/12.8 V and 10 % low-battery cutoff (with
 20 % recovery). Use `TRACKER_BATTERY_ADC_MULTIPLIER` only if you need to recalibrate the divider.
 No TVS or reverse-polarity protection is included — see `docs/hardware/12v-sense.md` before
 installing.
@@ -295,8 +297,9 @@ BLE OTA window.
    All packets are broadcast on the configured private channel with the configured hop limit,
    `want_ack=0`, `via_mqtt=0`.
 5. Movement reference (last transmitted valid position) updates only after a successful Position TX.
-6. Sleep interval: 300 s when charging detection is enabled and latched, or moved > 100 m from the
-   reference; otherwise 900 s. No fix uses the charging latch only. Every timer wake runs the same
+6. Sleep interval: 300 s when charging detection is enabled and latched, moved > 100 m from the
+   reference, or within the 30-minute fast hold after the last charging/movement sample; otherwise
+   900 s. No fix keeps the charging latch and any active fast hold. Every timer wake runs the same
    single cycle; there are no other tasks.
 
 ## Files

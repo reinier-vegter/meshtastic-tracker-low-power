@@ -59,8 +59,8 @@ static void set_lead_acid_hw(tracker_battery_profile_t *p, const uint16_t *ocv)
     p->adc_atten_db = 2.5f;
     p->adc_multiplier = 16.44f; /* calibrated 12 V divider (nominal 16.1) */
     memcpy(p->ocv_mv, ocv, BATTERY_OCV_POINTS * sizeof(uint16_t));
-    p->charging_enter_mv = 13200;
-    p->charging_exit_mv = 13000;
+    p->charging_enter_mv = 13000;
+    p->charging_exit_mv = 12800;
     p->absent_mv = 6000;
     p->low_batt_pct = 10;
     p->low_batt_recovery_delta_pct = 10;

@@ -41,6 +41,21 @@ uint32_t schedule_interval_s(uint32_t interval_default_s, uint32_t interval_fast
     return (charging || moved) ? interval_fast_s : interval_default_s;
 }
 
+bool schedule_fast_hold_update(bool charging, bool moved, uint32_t uptime_s,
+                               uint32_t *hold_until_s)
+{
+    if (charging || moved) {
+        if (hold_until_s != NULL) {
+            *hold_until_s = uptime_s + SCHEDULE_FAST_HOLD_S;
+        }
+        return false;
+    }
+    if (hold_until_s == NULL) {
+        return false;
+    }
+    return (int32_t)(*hold_until_s - uptime_s) > 0;
+}
+
 tracker_low_batt_action_t schedule_low_batt_step(uint16_t mv, uint16_t cutoff_mv,
                                                  uint8_t confirm_count, uint8_t *count)
 {

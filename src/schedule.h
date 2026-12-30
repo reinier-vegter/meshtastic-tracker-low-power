@@ -14,6 +14,15 @@ bool schedule_moved(int32_t last_lat_e7, int32_t last_lon_e7,
 uint32_t schedule_interval_s(uint32_t interval_default_s, uint32_t interval_fast_s,
                              bool charging, bool moved);
 
+/* Hold fast mode this long after the last charging/movement sample. */
+#define SCHEDULE_FAST_HOLD_S 1800u
+
+/* Updates the persistent fast-mode hold deadline. Charging or movement refreshes
+ * the deadline to uptime_s + SCHEDULE_FAST_HOLD_S and returns false; otherwise
+ * returns true while the deadline is still in the future. */
+bool schedule_fast_hold_update(bool charging, bool moved, uint32_t uptime_s,
+                               uint32_t *hold_until_s);
+
 typedef enum {
     TRACKER_LOW_BATT_NONE = 0,
     TRACKER_LOW_BATT_CONFIRM,
