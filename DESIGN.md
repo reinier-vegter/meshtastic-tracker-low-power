@@ -151,7 +151,7 @@ Validation on any boot: bad magic/version → defaults (`charging=false`, no pos
 
 ### mesh_tx.c/.h
 - nanopb encode: `Data{portnum, payload}` wrapping serialized `Position` / `Telemetry` / `NodeInfo`; portnums 3 / 67 / 4.
-- Position: `latitude_i`, `longitude_i`, `altitude`, `location_source = GNSS/LOC_INTERNAL per 2.7.26`, `timestamp` and `time` = fix epoch seconds, `sats_in_view`, `HDOP`/`PDOP` (1/100 units), `precision_bits` if derivable; set nanopb `has_*` flags. Telemetry: `DeviceMetrics{battery_level, voltage}` (voltage in V, e.g. 12.34f), `Telemetry.time` = GPS epoch if available (else omit/has_time=false). NodeInfo: `num`, `user{id="!xxxxxxxx", long_name, short_name, hw_model=110}` (no public key).
+- Position: `latitude_i`, `longitude_i`, `altitude`, `location_source = GNSS/LOC_INTERNAL per 2.7.26`, `timestamp` and `time` = fix epoch seconds, `sats_in_view`, `HDOP`/`PDOP` (1/100 units), `precision_bits` if derivable; set nanopb `has_*` flags. Telemetry: `DeviceMetrics{battery_level, voltage, uptime_seconds}` (voltage in V, e.g. 12.34f; uptime from the RTC uptime accumulator), `Telemetry.time` = GPS epoch if available (else omit/has_time=false). NodeInfo: `num`, `user{id="!xxxxxxxx", long_name, short_name, hw_model=110}` (no public key).
 - `mesh_frame.c` (pure, host-tested) builds the 16-byte header + AES-CTR ciphertext through a CTR callback; `mesh_tx.c` supplies mbedTLS AES-CTR and calls `radio_tx()`. Host golden test encrypts a 40-byte payload with OpenSSL EVP (covers second and third CTR blocks).
 - NodeInfo sent on cold boot and every `cfg->nodeinfo_heartbeat_s` (default 86400 s) using RTC uptime accumulator.
 - No extra telemetry after ADC failure; no invalid position; skip TX if config invalid.

@@ -293,7 +293,8 @@ BLE OTA window.
    and a wake recovering after a low-battery/hibernate or invalid-config cycle that powered VGNSS
    off also uses the cold timeout).
 4. Send NodeInfo (cold boot + configurable RTC-uptime heartbeat, default 24 h), Position if a valid
-   fix exists, Telemetry every normal cycle if the battery measurement succeeded and is not absent.
+   fix exists, Telemetry every normal cycle if the battery measurement succeeded and is not absent
+   (device metrics: battery voltage/level and device uptime).
    All packets are broadcast on the configured private channel with the configured hop limit,
    `want_ack=0`, `via_mqtt=0`.
 5. Movement reference (last transmitted valid position) updates only after a successful Position TX.

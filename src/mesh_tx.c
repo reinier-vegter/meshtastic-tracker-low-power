@@ -88,7 +88,7 @@ esp_err_t meshtx_send_position(const tracker_config_t *cfg, const tracker_fix_t 
 }
 
 esp_err_t meshtx_send_telemetry(const tracker_config_t *cfg, const tracker_battery_t *battery,
-                                bool has_time, uint32_t time_s)
+                                bool has_time, uint32_t time_s, uint32_t uptime_s)
 {
     if (cfg == NULL || battery == NULL || !battery->valid) {
         return ESP_ERR_INVALID_ARG;
@@ -99,6 +99,7 @@ esp_err_t meshtx_send_telemetry(const tracker_config_t *cfg, const tracker_batte
         .battery_mv = battery->mv,
         .has_time = has_time,
         .epoch_s = time_s,
+        .uptime_s = uptime_s,
     };
 
     uint8_t data[MESH_DATA_BUF_LEN];

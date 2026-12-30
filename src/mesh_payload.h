@@ -27,6 +27,7 @@ typedef struct {
     uint16_t battery_mv;
     bool has_time;
     uint32_t epoch_s;
+    uint32_t uptime_s;
 } mesh_telemetry_input_t;
 
 typedef struct {

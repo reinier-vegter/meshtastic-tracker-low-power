@@ -84,6 +84,8 @@ size_t mesh_encode_telemetry(const mesh_telemetry_input_t *in, uint8_t *out, siz
     t.variant.device_metrics.battery_level = in->battery_level;
     t.variant.device_metrics.has_voltage = true;
     t.variant.device_metrics.voltage = (float)in->battery_mv / 1000.0f;
+    t.variant.device_metrics.has_uptime_seconds = true;
+    t.variant.device_metrics.uptime_seconds = in->uptime_s;
 
     uint8_t inner[meshtastic_Telemetry_size];
     pb_ostream_t stream = pb_ostream_from_buffer(inner, sizeof(inner));

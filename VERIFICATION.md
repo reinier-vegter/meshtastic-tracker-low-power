@@ -66,7 +66,7 @@ Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app tr
   payload (3 CTR blocks; covers second/third block), header/hash/nonce/AES-128 verified byte-for-byte,
   AES-256 path, and failure paths (CTR error, empty PSK, oversized payload, small output buffer).
 - `test_mesh_payload.c`: nanopb decode round-trips for Position (positive/negative coordinates, all
-  DOP fields, sats, time/timestamp), Telemetry (with/without time, voltage/percent), NodeInfo
+  DOP fields, sats, time/timestamp), Telemetry (with/without time, voltage/percent/uptime), NodeInfo
   (`!12345678`, names, hw_model 110), plus hardcoded golden bytes for one Position, Telemetry and
   NodeInfo Data envelope.
 
@@ -77,7 +77,7 @@ Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app tr
 | FR-1 single wake/sleep cycle | `src/main.c` one sequential cycle; timer wake only | Build PASS | Wake cadence, actual deep-sleep entry |
 | FR-2 GNSS L76K | `src/gnss.c/.h`, `gnss_parse.c/.h`, minmea; UART1 9600 TX38/RX39, GPIO34/40/42; standby + power-down; recovery after VGNSS power-off uses cold timeout (`gnss_powered_off` RTC flag) | Host parser tests PASS; build PASS | Fix timing/hot start, 60–90 s recovery fix, pin hold across deep sleep, standby current, no-fix path |
 | FR-3 Position uplink | `src/mesh_format.c`, `mesh_frame.c`, `mesh_payload.c`, `mesh_tx.c`; 16-byte header, AES-CTR, Data/Position protobuf | Host golden format/frame/payload tests PASS; build PASS | Receiving node decrypts/accepts Position on the channel; HA device tracker update; conducted TX power |
-| FR-4 Telemetry/NodeInfo | `src/mesh_payload.c` DeviceMetrics + NodeInfo hw_model 110; `main.c` per-wake telemetry, cold-boot + configurable heartbeat (`nodeinfo_heartbeat_s`, default 86400 s) via RTC uptime | Host decode/golden + config tests PASS; build PASS | HA battery entities + node identity continuity |
+| FR-4 Telemetry/NodeInfo | `src/mesh_payload.c` DeviceMetrics (battery level/voltage, uptime_seconds) + NodeInfo hw_model 110; `main.c` per-wake telemetry, cold-boot + configurable heartbeat (`nodeinfo_heartbeat_s`, default 86400 s) via RTC uptime | Host decode/golden + config tests PASS; build PASS | HA battery/uptime entities + node identity continuity |
 | FR-5 battery/charging latch | `src/battery_profile.c` flavours (`none`, `liion_usb`, `liion_solar`, `lead_acid_12v`, `agm_gel_12v`) with bundled pins/ADC/OCV/charging/absent/policy; `config.c` profile → overrides → validate → derive thresholds; Li-ion charging detect disabled (0/0), 12 V 13.0/12.8 V; `battery_math.c` OCV percent + `battery_ocv_mv_for_pct`; 15-sample avg curve-fit calibration; `TRACKER_BATTERY_LOW_BATT_PCT`, `TRACKER_BATTERY_HARD_OFF` toggles | Host battery/profile/config/override tests PASS | Real ADC readings on Li-ion and 12 V divider, divider calibration, charging latch thresholds, solar/USB/power-bank behavior |
 | FR-6 wake interval/movement | `src/schedule.c` + `main.c`; 300 s charging/moved or within the 1800 s RTC fast hold (state v3), else 900 s; reference updated only after Position TX success | Host tests PASS; build PASS | Cadence with real GNSS and charging |
 | FR-7 low-battery protection | `src/schedule.c` + `main.c`; profile cutoff (Li-ion 0 % = 3100, flooded 10 % = 11960, AGM/gel 10 % = 11880 mV), recovery +5 % Li-ion / +10 % 12 V (3200/12020/11960 mV), 4 low samples (initial + 3×60 s), confirmation cancel; default recoverable hibernate with marker `UINT8_MAX`, hourly battery-only recheck, no GNSS/TX/BLE, recovery normal cycle with cold GNSS timeout; failed measurement keeps state; absent/PC-debug override; `TRACKER_BATTERY_HARD_OFF` permanent no-wakeup sleep; OTA window blocked on low paths; `ota_shutdown_bounded()` before permanent | Host state-machine + config tests PASS; build PASS | Bench voltage sweep, confirmation/hibernate timing and current, no TX on failed measurement, `HARD_OFF` no-timer wake, absent/USB-debug overrides, recovery cold timeout |
@@ -295,6 +295,21 @@ User request: fewer updates than expected while moving with the outboard chargin
 - Unverified on hardware: live outboard charging voltage against the 13.0/12.8 V thresholds,
   field cadence with the 1800 s hold after a missed fix, and the one-time RTC state reset when
   upgrading from state version 2.
+
+## Uptime telemetry change (2026-12-30)
+
+User request: add uptime to the GPS ping so the receiving Meshtastic end understands it.
+
+- Meshtastic `Position` has no uptime field; the standard field is
+  `DeviceMetrics.uptime_seconds` (tag 5) inside `TELEMETRY_APP`, which Meshtastic/Home Assistant
+  display as device uptime. Added it to `mesh_telemetry_input_t` (`mesh_payload.c/.h`) and passed
+  `g_rtc_state.uptime_s` through `meshtx_send_telemetry()` from `main.c`; updated golden/decode
+  tests in `test/host/test_mesh_payload.c` and docs.
+- Checks run (2026-12-30): `bash test/host/test.sh` PASS (14 suites);
+  `$HOME/.venvs/pioarduino/bin/pio run -e heltec_v4` PASS.
+- Unverified on hardware: after flashing, the Meshtastic node/Home Assistant should expose a
+  device uptime telemetry value; uptime is the RTC sleep-time accumulator plus no active-cycle
+  time and resets only when RTC state is reset.
 
 ## Known limitations / risks
 

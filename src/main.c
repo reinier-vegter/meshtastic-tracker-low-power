@@ -277,7 +277,8 @@ void app_main(void)
             }
 
             if (batt.valid && !battery_absent) {
-                if (meshtx_send_telemetry(&cfg, &batt, have_fix, fix.epoch_s) != ESP_OK) {
+                if (meshtx_send_telemetry(&cfg, &batt, have_fix, fix.epoch_s,
+                                          g_rtc_state.uptime_s) != ESP_OK) {
                     ESP_LOGW(TAG, "Telemetry TX failed");
                 }
                 esp_task_wdt_reset();

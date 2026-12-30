@@ -43,7 +43,7 @@ No other wakeups or background tasks are allowed. The only exception is the cold
 - Fire-and-forget: no acknowledgement or receive path.
 
 ### FR-4 — Telemetry and identity
-- Every normal wake with a present battery and a valid measurement, transmit `TELEMETRY_APP` (portnum 67) `DeviceMetrics` with battery voltage (V) and battery level (0–100 %), derived from the battery measurement (FR-5). Skip telemetry when battery sensing is `"none"`, the battery is absent or the measurement fails.
+- Every normal wake with a present battery and a valid measurement, transmit `TELEMETRY_APP` (portnum 67) `DeviceMetrics` with battery voltage (V), battery level (0–100 %) derived from the battery measurement (FR-5), and device uptime in seconds (`uptime_seconds`, the RTC uptime accumulator). Skip telemetry when battery sensing is `"none"`, the battery is absent or the measurement fails.
 - Transmit `NODEINFO_APP` (portnum 4) on cold boot and at a configurable heartbeat (default 24 h), with the configured node number, long name, short name and the selected board descriptor's hardware model (Heltec V4 = `HELTEC_V4` 110).
 - Use a stable Meshtastic node number and long name so the Home Assistant device-tracker entity can be updated.
 

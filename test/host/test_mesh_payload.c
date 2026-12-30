@@ -224,6 +224,7 @@ static void test_telemetry_with_time(void)
         .battery_mv = 12345,
         .has_time = true,
         .epoch_s = 1700000000u,
+        .uptime_s = 3600,
     };
     uint8_t out[260];
     size_t len = mesh_encode_telemetry(&in, out, sizeof(out));
@@ -242,6 +243,8 @@ static void test_telemetry_with_time(void)
     CHECK_EQ(tel.variant.device_metrics.battery_level, 87);
     CHECK(tel.variant.device_metrics.has_voltage);
     CHECK(fabsf(tel.variant.device_metrics.voltage - 12.345f) < 1e-4f);
+    CHECK(tel.variant.device_metrics.has_uptime_seconds);
+    CHECK_EQ(tel.variant.device_metrics.uptime_seconds, 3600);
 }
 
 static void test_telemetry_without_time(void)
@@ -251,6 +254,7 @@ static void test_telemetry_without_time(void)
         .battery_mv = 12000,
         .has_time = false,
         .epoch_s = 1700000000u,
+        .uptime_s = 98765,
     };
     uint8_t out[260];
     size_t len = mesh_encode_telemetry(&in, out, sizeof(out));
@@ -268,24 +272,28 @@ static void test_telemetry_without_time(void)
     CHECK_EQ(tel.variant.device_metrics.battery_level, 50);
     CHECK(tel.variant.device_metrics.has_voltage);
     CHECK(fabsf(tel.variant.device_metrics.voltage - 12.0f) < 1e-4f);
+    CHECK(tel.variant.device_metrics.has_uptime_seconds);
+    CHECK_EQ(tel.variant.device_metrics.uptime_seconds, 98765);
 }
 
 static void test_telemetry_golden(void)
 {
     /* Telemetry: 1 time fixed32 (omitted when 0), 2 device_metrics;
-     * DeviceMetrics: 1 battery_level uint32, 2 voltage float (IEEE754 LE);
-     * Data: 1 portnum (67 = 0x43), 2 payload. */
+     * DeviceMetrics: 1 battery_level uint32, 2 voltage float (IEEE754 LE),
+     * 5 uptime_seconds uint32; Data: 1 portnum (67 = 0x43), 2 payload. */
     mesh_telemetry_input_t in = {
         .battery_level = 50,
         .battery_mv = 12000,
         .has_time = false,
         .epoch_s = 123,
+        .uptime_s = 1234,
     };
     static const uint8_t expect[] = {
-        0x08, 0x43, 0x12, 0x09,
-        0x12, 0x07,
+        0x08, 0x43, 0x12, 0x0c,
+        0x12, 0x0a,
         0x08, 0x32,
         0x15, 0x00, 0x00, 0x40, 0x41,
+        0x28, 0xd2, 0x09,
     };
     uint8_t out[260];
     size_t len = mesh_encode_telemetry(&in, out, sizeof(out));
@@ -383,14 +391,14 @@ static void test_name_truncation_and_errors(void)
     CHECK(strcmp(ni.user.short_name, "TOOL") == 0);
 
     mesh_position_input_t pos = {0};
-    mesh_telemetry_input_t tel = {0};
+    mesh_telemetry_input_t telemetry = {0};
     mesh_nodeinfo_input_t ni_in = {.node_num = 1, .long_name = "a", .short_name = "b", .hw_model = 110};
     CHECK_EQ(mesh_encode_position(NULL, out, sizeof(out)), 0);
     CHECK_EQ(mesh_encode_position(&pos, NULL, sizeof(out)), 0);
     CHECK_EQ(mesh_encode_position(&pos, out, 0), 0);
     CHECK_EQ(mesh_encode_position(&pos, out, 5), 0);
     CHECK_EQ(mesh_encode_telemetry(NULL, out, sizeof(out)), 0);
-    CHECK_EQ(mesh_encode_telemetry(&tel, out, 1), 0);
+    CHECK_EQ(mesh_encode_telemetry(&telemetry, out, 1), 0);
     CHECK_EQ(mesh_encode_nodeinfo(NULL, out, sizeof(out)), 0);
     CHECK_EQ(mesh_encode_nodeinfo(&(mesh_nodeinfo_input_t){1, NULL, "b", 110}, out, sizeof(out)), 0);
     CHECK_EQ(mesh_encode_nodeinfo(&(mesh_nodeinfo_input_t){1, "a", NULL, 110}, out, sizeof(out)), 0);
