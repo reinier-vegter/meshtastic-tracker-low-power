@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "board.h"
 #include "esp_log.h"
 #include "mbedtls/aes.h"
 #include "mesh_format.h"
@@ -119,6 +120,7 @@ esp_err_t meshtx_send_nodeinfo(const tracker_config_t *cfg)
         .node_num = cfg->node_num,
         .long_name = cfg->long_name,
         .short_name = cfg->short_name,
+        .hw_model = board_current()->hw_model,
     };
 
     uint8_t data[MESH_DATA_BUF_LEN];

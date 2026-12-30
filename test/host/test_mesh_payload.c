@@ -299,6 +299,7 @@ static void test_nodeinfo(void)
         .node_num = 0x12345678u,
         .long_name = "Test Tracker",
         .short_name = "TT",
+        .hw_model = meshtastic_HardwareModel_HELTEC_V4,
     };
     uint8_t out[260];
     size_t len = mesh_encode_nodeinfo(&in, out, sizeof(out));
@@ -319,6 +320,15 @@ static void test_nodeinfo(void)
     CHECK_EQ(ni.user.hw_model, meshtastic_HardwareModel_HELTEC_V4);
     CHECK_EQ(ni.user.hw_model, 110);
     CHECK_EQ(ni.user.role, meshtastic_Config_DeviceConfig_Role_CLIENT_MUTE);
+
+    /* Board catalog hardware model is carried through NodeInfo unchanged. */
+    in.hw_model = meshtastic_HardwareModel_HELTEC_V4_R8;
+    len = mesh_encode_nodeinfo(&in, out, sizeof(out));
+    CHECK(len > 0);
+    CHECK(decode_data(out, len, &data));
+    CHECK(decode_nodeinfo(data.payload.bytes, data.payload.size, &ni));
+    CHECK_EQ(ni.user.hw_model, meshtastic_HardwareModel_HELTEC_V4_R8);
+    CHECK_EQ(ni.user.hw_model, 132);
 }
 
 static void test_nodeinfo_golden(void)
@@ -331,6 +341,7 @@ static void test_nodeinfo_golden(void)
         .node_num = 0x12345678u,
         .long_name = "Test",
         .short_name = "TT",
+        .hw_model = meshtastic_HardwareModel_HELTEC_V4,
     };
     static const uint8_t expect[] = {
         0x08, 0x04, 0x12, 0x29,
@@ -357,6 +368,7 @@ static void test_name_truncation_and_errors(void)
         .node_num = 1,
         .long_name = long_name_50,
         .short_name = "TOOLONG",
+        .hw_model = meshtastic_HardwareModel_HELTEC_V4,
     };
     uint8_t out[260];
     size_t len = mesh_encode_nodeinfo(&in, out, sizeof(out));
@@ -372,7 +384,7 @@ static void test_name_truncation_and_errors(void)
 
     mesh_position_input_t pos = {0};
     mesh_telemetry_input_t tel = {0};
-    mesh_nodeinfo_input_t ni_in = {.node_num = 1, .long_name = "a", .short_name = "b"};
+    mesh_nodeinfo_input_t ni_in = {.node_num = 1, .long_name = "a", .short_name = "b", .hw_model = 110};
     CHECK_EQ(mesh_encode_position(NULL, out, sizeof(out)), 0);
     CHECK_EQ(mesh_encode_position(&pos, NULL, sizeof(out)), 0);
     CHECK_EQ(mesh_encode_position(&pos, out, 0), 0);
@@ -380,8 +392,10 @@ static void test_name_truncation_and_errors(void)
     CHECK_EQ(mesh_encode_telemetry(NULL, out, sizeof(out)), 0);
     CHECK_EQ(mesh_encode_telemetry(&tel, out, 1), 0);
     CHECK_EQ(mesh_encode_nodeinfo(NULL, out, sizeof(out)), 0);
-    CHECK_EQ(mesh_encode_nodeinfo(&(mesh_nodeinfo_input_t){1, NULL, "b"}, out, sizeof(out)), 0);
-    CHECK_EQ(mesh_encode_nodeinfo(&(mesh_nodeinfo_input_t){1, "a", NULL}, out, sizeof(out)), 0);
+    CHECK_EQ(mesh_encode_nodeinfo(&(mesh_nodeinfo_input_t){1, NULL, "b", 110}, out, sizeof(out)), 0);
+    CHECK_EQ(mesh_encode_nodeinfo(&(mesh_nodeinfo_input_t){1, "a", NULL, 110}, out, sizeof(out)), 0);
+    CHECK_EQ(mesh_encode_nodeinfo(&(mesh_nodeinfo_input_t){1, "a", "b", 0}, out, sizeof(out)), 0);
+    CHECK_EQ(mesh_encode_nodeinfo(&(mesh_nodeinfo_input_t){1, "a", "b", 256}, out, sizeof(out)), 0);
     CHECK_EQ(mesh_encode_nodeinfo(&ni_in, out, 4), 0);
 }
 

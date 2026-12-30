@@ -9,6 +9,7 @@
  * OCV curve, charging-detection thresholds and low-battery policy. */
 typedef struct {
     bool enabled;
+    bool explicit_wiring; /* external divider profile: keep gpio/channel/ctrl from this profile */
     uint8_t gpio;
     uint8_t adc_channel;
     int8_t ctrl_gpio;

@@ -22,6 +22,7 @@ static int test_common(void)
 
     CHECK(battery_profile_load("none", &p));
     CHECK(!p.enabled);
+    CHECK(!p.explicit_wiring);
     CHECK(p.low_batt_recheck_s == 3600);
     CHECK(p.low_batt_confirm_count == 3);
     CHECK(p.low_batt_confirm_delay_s == 60);
@@ -51,6 +52,7 @@ static int test_liion(void)
     CHECK(battery_profile_load("liion_usb", &usb));
     CHECK(battery_profile_load("liion_solar", &solar));
 
+    CHECK(!usb.explicit_wiring);
     CHECK(usb.gpio == 1 && usb.adc_channel == 0);
     CHECK(usb.ctrl_gpio == 37 && usb.ctrl_active_high);
     CHECK(usb.adc_atten_db == 2.5f);
@@ -89,6 +91,7 @@ static int test_lead_acid(void)
     tracker_battery_profile_t p;
 
     CHECK(battery_profile_load("lead_acid_12v", &p));
+    CHECK(p.explicit_wiring);
     CHECK(p.gpio == 6 && p.adc_channel == 5 && p.ctrl_gpio == -1);
     CHECK(p.adc_atten_db == 2.5f);
     CHECK(p.adc_multiplier > 16.43f && p.adc_multiplier < 16.45f);

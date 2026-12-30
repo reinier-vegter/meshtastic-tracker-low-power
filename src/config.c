@@ -1,4 +1,5 @@
 #include "config.h"
+#include "board.h"
 #include "battery_math.h"
 #include "battery_profile.h"
 #include "tracker_local.h"
@@ -127,42 +128,78 @@ esp_err_t config_load(tracker_config_t *cfg)
         cfg->battery_enabled = false;
         battery_err = ESP_ERR_INVALID_ARG;
     } else {
+        const tracker_board_t *board = board_current();
         cfg->battery_enabled = battery_profile.enabled;
-        cfg->battery_gpio = battery_profile.gpio;
-        cfg->battery_adc_channel = battery_profile.adc_channel;
-        cfg->battery_ctrl_gpio = battery_profile.ctrl_gpio;
-        cfg->battery_ctrl_active_high = battery_profile.ctrl_active_high;
-        cfg->battery_adc_atten_db = battery_profile.adc_atten_db;
-        cfg->battery_adc_multiplier = battery_profile.adc_multiplier;
-        cfg->ocv_points = battery_profile.ocv_points;
-        memcpy(cfg->ocv_mv, battery_profile.ocv_mv, sizeof(battery_profile.ocv_mv));
-        cfg->charging_enter_mv = battery_profile.charging_enter_mv;
-        cfg->charging_exit_mv = battery_profile.charging_exit_mv;
-        cfg->battery_absent_mv = battery_profile.absent_mv;
-        cfg->battery_low_batt_pct = battery_profile.low_batt_pct;
-        cfg->low_batt_hard_off = battery_profile.low_batt_hard_off;
-        cfg->low_batt_recheck_s = battery_profile.low_batt_recheck_s;
-        cfg->low_batt_confirm_count = battery_profile.low_batt_confirm_count;
-        cfg->low_batt_confirm_delay_s = battery_profile.low_batt_confirm_delay_s;
+        if (cfg->battery_enabled && board->battery.kind != TRACKER_BATTERY_KIND_ADC) {
+            ESP_LOGE(TAG, "board '%s' has no supported battery ADC; select TRACKER_BATTERY_TYPE \"none\"",
+                     board->id);
+            cfg->battery_enabled = false;
+            battery_err = ESP_ERR_INVALID_ARG;
+        } else if (cfg->battery_enabled) {
+            if (battery_profile.explicit_wiring) {
+                cfg->battery_adc_unit = 0;
+                cfg->battery_gpio = battery_profile.gpio;
+                cfg->battery_adc_channel = battery_profile.adc_channel;
+                cfg->battery_ctrl_gpio = battery_profile.ctrl_gpio;
+                cfg->battery_ctrl_active_high = battery_profile.ctrl_active_high;
+                cfg->battery_ctrl_pullup = false;
+                cfg->battery_adc_atten_db = battery_profile.adc_atten_db;
+                cfg->battery_adc_multiplier = battery_profile.adc_multiplier;
+                cfg->ocv_points = battery_profile.ocv_points;
+                memcpy(cfg->ocv_mv, battery_profile.ocv_mv, sizeof(battery_profile.ocv_mv));
+                cfg->battery_absent_mv = battery_profile.absent_mv;
+            } else {
+                /* Board sensing wiring, profile chemistry/policy, reviewed board pack curve. */
+                cfg->battery_adc_unit = board->battery.adc_unit;
+                cfg->battery_gpio = board->battery.gpio;
+                cfg->battery_adc_channel = board->battery.adc_channel;
+                cfg->battery_ctrl_gpio = board->battery.ctrl_pin;
+                cfg->battery_ctrl_active_high = board->battery.ctrl_active_high;
+                cfg->battery_ctrl_pullup = board->battery.ctrl_pullup;
+                cfg->battery_adc_atten_db = board->battery.atten_db;
+                cfg->battery_adc_multiplier = board->battery.multiplier;
+                if (board->battery.has_custom_ocv) {
+                    cfg->ocv_points = 11;
+                    memcpy(cfg->ocv_mv, board->battery.ocv_mv, sizeof(board->battery.ocv_mv));
+                    cfg->battery_absent_mv = board->battery.absent_mv;
+                } else {
+                    cfg->ocv_points = battery_profile.ocv_points;
+                    memcpy(cfg->ocv_mv, battery_profile.ocv_mv, sizeof(battery_profile.ocv_mv));
+                    cfg->battery_absent_mv = battery_profile.absent_mv;
+                }
+            }
+            cfg->charging_enter_mv = battery_profile.charging_enter_mv;
+            cfg->charging_exit_mv = battery_profile.charging_exit_mv;
+            cfg->battery_low_batt_pct = battery_profile.low_batt_pct;
+            cfg->low_batt_hard_off = battery_profile.low_batt_hard_off;
+            cfg->low_batt_recheck_s = battery_profile.low_batt_recheck_s;
+            cfg->low_batt_confirm_count = battery_profile.low_batt_confirm_count;
+            cfg->low_batt_confirm_delay_s = battery_profile.low_batt_confirm_delay_s;
 
         /* Optional advanced overrides; normally unset in tracker_local.h. */
 #ifdef TRACKER_BATTERY_GPIO
-        cfg->battery_gpio = (uint8_t)(TRACKER_BATTERY_GPIO);
+            cfg->battery_gpio = (uint8_t)(TRACKER_BATTERY_GPIO);
+#endif
+#ifdef TRACKER_BATTERY_ADC_UNIT
+            cfg->battery_adc_unit = (uint8_t)(TRACKER_BATTERY_ADC_UNIT);
 #endif
 #ifdef TRACKER_BATTERY_ADC_CHANNEL
-        cfg->battery_adc_channel = (uint8_t)(TRACKER_BATTERY_ADC_CHANNEL);
+            cfg->battery_adc_channel = (uint8_t)(TRACKER_BATTERY_ADC_CHANNEL);
 #endif
 #ifdef TRACKER_BATTERY_CTRL_GPIO
-        cfg->battery_ctrl_gpio = (int8_t)(TRACKER_BATTERY_CTRL_GPIO);
+            cfg->battery_ctrl_gpio = (int8_t)(TRACKER_BATTERY_CTRL_GPIO);
 #endif
 #ifdef TRACKER_BATTERY_CTRL_ACTIVE_HIGH
-        cfg->battery_ctrl_active_high = (TRACKER_BATTERY_CTRL_ACTIVE_HIGH != 0);
+            cfg->battery_ctrl_active_high = (TRACKER_BATTERY_CTRL_ACTIVE_HIGH != 0);
+#endif
+#ifdef TRACKER_BATTERY_CTRL_PULLUP
+            cfg->battery_ctrl_pullup = (TRACKER_BATTERY_CTRL_PULLUP != 0);
 #endif
 #ifdef TRACKER_BATTERY_ADC_ATTEN_DB
-        cfg->battery_adc_atten_db = (float)(TRACKER_BATTERY_ADC_ATTEN_DB);
+            cfg->battery_adc_atten_db = (float)(TRACKER_BATTERY_ADC_ATTEN_DB);
 #endif
 #ifdef TRACKER_BATTERY_ADC_MULTIPLIER
-        cfg->battery_adc_multiplier = (float)(TRACKER_BATTERY_ADC_MULTIPLIER);
+            cfg->battery_adc_multiplier = (float)(TRACKER_BATTERY_ADC_MULTIPLIER);
 #endif
 #if defined(TRACKER_BATTERY_OCV_POINTS) && !defined(TRACKER_BATTERY_OCV_MV)
 #error "TRACKER_BATTERY_OCV_POINTS requires TRACKER_BATTERY_OCV_MV"
@@ -202,6 +239,7 @@ esp_err_t config_load(tracker_config_t *cfg)
 #ifdef TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S
         cfg->low_batt_confirm_delay_s = (uint16_t)(TRACKER_BATTERY_LOW_BATT_CONFIRM_DELAY_S);
 #endif
+        }
 
         cfg->battery_charging_detect =
             (cfg->charging_enter_mv != 0 || cfg->charging_exit_mv != 0);
@@ -302,6 +340,9 @@ bool config_is_valid(const tracker_config_t *cfg)
 
     if (cfg->battery_enabled) {
         if (cfg->battery_gpio > 48) {
+            return false;
+        }
+        if (cfg->battery_adc_unit > 1) {
             return false;
         }
         if (cfg->battery_adc_channel > 9) {

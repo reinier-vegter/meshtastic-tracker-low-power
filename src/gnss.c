@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "board.h"
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_err.h"
@@ -17,19 +18,51 @@
 
 static const char *TAG = "gnss";
 
-/* Heltec V4 L76K wiring (expansion kit). */
-#define GNSS_PIN_VGNSS GPIO_NUM_34   /* active low: 0 = module powered */
-#define GNSS_PIN_STANDBY GPIO_NUM_40 /* low = allow standby, high = force wake */
-#define GNSS_PIN_RESET GPIO_NUM_42   /* active low reset, > 100 ms */
-#define GNSS_PIN_TX GPIO_NUM_38      /* ESP -> GPS */
-#define GNSS_PIN_RX GPIO_NUM_39      /* GPS -> ESP */
-
 #define GNSS_UART UART_NUM_1
-#define GNSS_BAUD_RATE 9600
 #define GNSS_LINE_MAX 256
 #define GNSS_RESET_PULSE_MS 150
 #define GNSS_POWER_SETTLE_MS 50
 #define GNSS_BOOT_DELAY_MS 200
+
+static const tracker_gnss_desc_t *desc(void)
+{
+    return &board_current()->gnss;
+}
+
+static int enable_on_level(const tracker_gnss_desc_t *g)
+{
+    return g->enable_active_high ? 1 : 0;
+}
+
+static int enable_off_level(const tracker_gnss_desc_t *g)
+{
+    return g->enable_active_high ? 0 : 1;
+}
+
+static int reset_deassert_level(const tracker_gnss_desc_t *g)
+{
+    return g->reset_assert_high ? 0 : 1;
+}
+
+static int reset_assert_level(const tracker_gnss_desc_t *g)
+{
+    return g->reset_assert_high ? 1 : 0;
+}
+
+static uint64_t pin_mask(int8_t a, int8_t b, int8_t c)
+{
+    uint64_t mask = 0;
+    if (a >= 0) {
+        mask |= 1ULL << a;
+    }
+    if (b >= 0) {
+        mask |= 1ULL << b;
+    }
+    if (c >= 0) {
+        mask |= 1ULL << c;
+    }
+    return mask;
+}
 
 static bool s_initialized;
 
@@ -64,30 +97,40 @@ void gnss_init(const tracker_config_t *cfg)
     }
 
     const tracker_gnss_strategy_t strategy = strategy_from_cfg(cfg);
+    const tracker_gnss_desc_t *g = desc();
+    const int8_t pins[5] = {g->enable_pin, g->standby_pin, g->reset_pin, g->tx, g->rx};
 
     /* Release deep-sleep pad holds from the previous cycle before driving the pads. */
     gpio_deep_sleep_hold_dis();
-    log_err("gpio_hold_dis(VGNSS)", gpio_hold_dis(GNSS_PIN_VGNSS));
-    log_err("gpio_hold_dis(STANDBY)", gpio_hold_dis(GNSS_PIN_STANDBY));
-    log_err("gpio_hold_dis(RESET)", gpio_hold_dis(GNSS_PIN_RESET));
-    log_err("gpio_hold_dis(TX)", gpio_hold_dis(GNSS_PIN_TX));
-    log_err("gpio_hold_dis(RX)", gpio_hold_dis(GNSS_PIN_RX));
+    for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
+        if (pins[i] >= 0) {
+            (void)gpio_hold_dis((gpio_num_t)pins[i]);
+        }
+    }
 
-    const gpio_config_t out_cfg = {
-        .pin_bit_mask = (1ULL << GNSS_PIN_VGNSS) | (1ULL << GNSS_PIN_STANDBY) | (1ULL << GNSS_PIN_RESET),
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    log_err("gpio_config GNSS pins", gpio_config(&out_cfg));
-
-    gpio_set_level(GNSS_PIN_VGNSS, 0);   /* power on */
-    gpio_set_level(GNSS_PIN_STANDBY, 1); /* force active */
-    gpio_set_level(GNSS_PIN_RESET, 1);   /* deassert reset */
+    const uint64_t out_mask = pin_mask(g->enable_pin, g->standby_pin, g->reset_pin);
+    if (out_mask) {
+        const gpio_config_t out_cfg = {
+            .pin_bit_mask = out_mask,
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        log_err("gpio_config GNSS pins", gpio_config(&out_cfg));
+    }
+    if (g->enable_pin >= 0) {
+        gpio_set_level((gpio_num_t)g->enable_pin, enable_on_level(g));
+    }
+    if (g->standby_pin >= 0) {
+        gpio_set_level((gpio_num_t)g->standby_pin, 1); /* force active */
+    }
+    if (g->reset_pin >= 0) {
+        gpio_set_level((gpio_num_t)g->reset_pin, reset_deassert_level(g));
+    }
 
     const uart_config_t uart_cfg = {
-        .baud_rate = GNSS_BAUD_RATE,
+        .baud_rate = (int)g->baud,
         .data_bits = UART_DATA_8_BITS,
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
@@ -102,23 +145,27 @@ void gnss_init(const tracker_config_t *cfg)
         log_err("uart_param_config", err);
     }
     if (err == ESP_OK) {
-        err = uart_set_pin(GNSS_UART, GNSS_PIN_TX, GNSS_PIN_RX, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+        err = uart_set_pin(GNSS_UART, g->tx, g->rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
         log_err("uart_set_pin", err);
     }
 
     if (strategy == TRACKER_GNSS_POWER_DOWN) {
-        /* Full power cycle: let VGNSS settle, then pulse reset low > 100 ms and let the module boot. */
+        /* Full power cycle: let the module settle, then pulse reset if wired. */
         vTaskDelay(pdMS_TO_TICKS(GNSS_POWER_SETTLE_MS));
-        gpio_set_level(GNSS_PIN_RESET, 0);
-        vTaskDelay(pdMS_TO_TICKS(GNSS_RESET_PULSE_MS));
-        gpio_set_level(GNSS_PIN_RESET, 1);
-        vTaskDelay(pdMS_TO_TICKS(GNSS_BOOT_DELAY_MS));
-        ESP_LOGI(TAG, "GNSS init: strategy=power-down VGNSS=0 standby=1 reset pulsed %d ms, UART1 9600 TX=%d RX=%d",
-                 GNSS_RESET_PULSE_MS, (int)GNSS_PIN_TX, (int)GNSS_PIN_RX);
+        if (g->reset_pin >= 0) {
+            gpio_set_level((gpio_num_t)g->reset_pin, reset_assert_level(g));
+            vTaskDelay(pdMS_TO_TICKS(GNSS_RESET_PULSE_MS));
+            gpio_set_level((gpio_num_t)g->reset_pin, reset_deassert_level(g));
+            vTaskDelay(pdMS_TO_TICKS(GNSS_BOOT_DELAY_MS));
+        }
+        ESP_LOGI(TAG, "GNSS init: board=%s strategy=power-down en=%d standby=%d reset=%d pulsed %d ms, UART1 %lu TX=%d RX=%d",
+                 board_current()->id, (int)g->enable_pin, (int)g->standby_pin, (int)g->reset_pin,
+                 GNSS_RESET_PULSE_MS, (unsigned long)g->baud, (int)g->tx, (int)g->rx);
     } else {
         /* Hot start: keep backup domain powered and do not reset the module. */
-        ESP_LOGI(TAG, "GNSS init: strategy=standby VGNSS=0 standby=1 reset=1 (no pulse), UART1 9600 TX=%d RX=%d",
-                 (int)GNSS_PIN_TX, (int)GNSS_PIN_RX);
+        ESP_LOGI(TAG, "GNSS init: board=%s strategy=standby en=%d standby=%d reset=%d (no pulse), UART1 %lu TX=%d RX=%d",
+                 board_current()->id, (int)g->enable_pin, (int)g->standby_pin, (int)g->reset_pin,
+                 (unsigned long)g->baud, (int)g->tx, (int)g->rx);
     }
 
     s_initialized = true;
@@ -212,47 +259,76 @@ bool gnss_acquire_fix(tracker_fix_t *fix, uint32_t timeout_ms)
 void gnss_sleep(const tracker_config_t *cfg)
 {
     const tracker_gnss_strategy_t strategy = strategy_from_cfg(cfg);
+    const tracker_gnss_desc_t *g = desc();
 
+    if (g->standby_pin >= 0) {
+        gpio_set_level((gpio_num_t)g->standby_pin, 0);
+    }
+    if (g->reset_pin >= 0) {
+        gpio_set_level((gpio_num_t)g->reset_pin, reset_deassert_level(g));
+    }
     if (strategy == TRACKER_GNSS_POWER_DOWN) {
-        gpio_set_level(GNSS_PIN_STANDBY, 0);
-        gpio_set_level(GNSS_PIN_RESET, 1);
-        gpio_set_level(GNSS_PIN_VGNSS, 1); /* power off */
-        hold_pin(GNSS_PIN_STANDBY);
-        hold_pin(GNSS_PIN_RESET);
-        hold_pin(GNSS_PIN_VGNSS);
-        ESP_LOGI(TAG, "GNSS sleep: strategy=power-down VGNSS=1 standby=0 reset=1 (held)");
+        if (g->enable_pin >= 0) {
+            gpio_set_level((gpio_num_t)g->enable_pin, enable_off_level(g));
+        }
+        ESP_LOGI(TAG, "GNSS sleep: board=%s strategy=power-down (held)", board_current()->id);
     } else {
-        gpio_set_level(GNSS_PIN_STANDBY, 0); /* allow standby */
-        gpio_set_level(GNSS_PIN_VGNSS, 0);   /* keep backup domain powered */
-        gpio_set_level(GNSS_PIN_RESET, 1);
-        hold_pin(GNSS_PIN_STANDBY);
-        hold_pin(GNSS_PIN_VGNSS);
-        hold_pin(GNSS_PIN_RESET);
-        ESP_LOGI(TAG, "GNSS sleep: strategy=standby VGNSS=0 standby=0 reset=1 (held)");
+        if (g->enable_pin >= 0) {
+            gpio_set_level((gpio_num_t)g->enable_pin, enable_on_level(g));
+        }
+        ESP_LOGI(TAG, "GNSS sleep: board=%s strategy=standby (held)", board_current()->id);
+    }
+    if (g->enable_pin >= 0) {
+        hold_pin((gpio_num_t)g->enable_pin);
+    }
+    if (g->standby_pin >= 0) {
+        hold_pin((gpio_num_t)g->standby_pin);
+    }
+    if (g->reset_pin >= 0) {
+        hold_pin((gpio_num_t)g->reset_pin);
     }
 }
 
 void gnss_power_off(void)
 {
+    const tracker_gnss_desc_t *g = desc();
     gpio_deep_sleep_hold_dis();
-    log_err("gpio_hold_dis(VGNSS)", gpio_hold_dis(GNSS_PIN_VGNSS));
-    log_err("gpio_hold_dis(STANDBY)", gpio_hold_dis(GNSS_PIN_STANDBY));
-    log_err("gpio_hold_dis(RESET)", gpio_hold_dis(GNSS_PIN_RESET));
+    const int8_t pins[3] = {g->enable_pin, g->standby_pin, g->reset_pin};
+    for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
+        if (pins[i] >= 0) {
+            (void)gpio_hold_dis((gpio_num_t)pins[i]);
+        }
+    }
 
-    const gpio_config_t out_cfg = {
-        .pin_bit_mask = (1ULL << GNSS_PIN_VGNSS) | (1ULL << GNSS_PIN_STANDBY) | (1ULL << GNSS_PIN_RESET),
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    log_err("gpio_config GNSS off", gpio_config(&out_cfg));
-    gpio_set_level(GNSS_PIN_STANDBY, 0);
-    gpio_set_level(GNSS_PIN_RESET, 1);
-    gpio_set_level(GNSS_PIN_VGNSS, 1); /* VGNSS off (active low enable) */
-    hold_pin(GNSS_PIN_STANDBY);
-    hold_pin(GNSS_PIN_RESET);
-    hold_pin(GNSS_PIN_VGNSS);
+    const uint64_t out_mask = pin_mask(g->enable_pin, g->standby_pin, g->reset_pin);
+    if (out_mask) {
+        const gpio_config_t out_cfg = {
+            .pin_bit_mask = out_mask,
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        log_err("gpio_config GNSS off", gpio_config(&out_cfg));
+    }
+    if (g->standby_pin >= 0) {
+        gpio_set_level((gpio_num_t)g->standby_pin, 0);
+    }
+    if (g->reset_pin >= 0) {
+        gpio_set_level((gpio_num_t)g->reset_pin, reset_deassert_level(g));
+    }
+    if (g->enable_pin >= 0) {
+        gpio_set_level((gpio_num_t)g->enable_pin, enable_off_level(g));
+    }
+    if (g->enable_pin >= 0) {
+        hold_pin((gpio_num_t)g->enable_pin);
+    }
+    if (g->standby_pin >= 0) {
+        hold_pin((gpio_num_t)g->standby_pin);
+    }
+    if (g->reset_pin >= 0) {
+        hold_pin((gpio_num_t)g->reset_pin);
+    }
     s_initialized = false;
-    ESP_LOGI(TAG, "GNSS powered off (VGNSS=1, held)");
+    ESP_LOGI(TAG, "GNSS powered off: board=%s (held)", board_current()->id);
 }

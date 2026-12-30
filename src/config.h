@@ -49,9 +49,11 @@ typedef struct {
 
     bool battery_enabled;
     uint8_t battery_gpio;
+    uint8_t battery_adc_unit; /* ESP-IDF adc_unit_t: 0 = ADC1, 1 = ADC2 */
     uint8_t battery_adc_channel;
     int8_t battery_ctrl_gpio;
     bool battery_ctrl_active_high;
+    bool battery_ctrl_pullup; /* use internal pull-up/pull-down instead of driving output */
     float battery_adc_atten_db;
     float battery_adc_multiplier;
     uint8_t ocv_points;

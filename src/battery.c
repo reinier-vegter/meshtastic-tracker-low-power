@@ -9,7 +9,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define BATTERY_ADC_UNIT ADC_UNIT_1
 #define BATTERY_SAMPLES 15
 
 static const char *TAG = "battery";
@@ -19,12 +18,48 @@ static adc_cali_handle_t s_cali;
 static bool s_ready;
 static int s_ctrl_gpio = -1;
 static bool s_ctrl_active_high;
+static bool s_ctrl_pullup;
+
+static void battery_ctrl_config(bool pull_up)
+{
+    const gpio_config_t io_cfg = {
+        .pin_bit_mask = 1ULL << s_ctrl_gpio,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = pull_up ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE,
+        .pull_down_en = pull_up ? GPIO_PULLDOWN_DISABLE : GPIO_PULLDOWN_ENABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    gpio_config(&io_cfg);
+}
 
 static void battery_divider_power(bool on)
 {
-    if (s_ctrl_gpio >= 0) {
-        gpio_set_level((gpio_num_t)s_ctrl_gpio, (on == s_ctrl_active_high) ? 1 : 0);
+    if (s_ctrl_gpio < 0) {
+        return;
     }
+    const gpio_num_t pin = (gpio_num_t)s_ctrl_gpio;
+    if (s_ctrl_pullup) {
+        /* Meshtastic ADC_USE_PULLUP: bias the divider control pin instead of
+         * actively sourcing it. Release to pull-down; enable by driving the
+         * inverse of the pulled-up level. */
+        if (!on) {
+            battery_ctrl_config(false);
+            return;
+        }
+        battery_ctrl_config(true);
+        const int level = gpio_get_level(pin);
+        const gpio_config_t out_cfg = {
+            .pin_bit_mask = 1ULL << s_ctrl_gpio,
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        gpio_config(&out_cfg);
+        gpio_set_level(pin, level ? 0 : 1);
+        return;
+    }
+    gpio_set_level(pin, (on == s_ctrl_active_high) ? 1 : 0);
 }
 
 static adc_atten_t atten_from_db(float db)
@@ -50,19 +85,23 @@ void battery_init(const tracker_config_t *cfg)
     if (cfg->battery_ctrl_gpio >= 0) {
         s_ctrl_gpio = cfg->battery_ctrl_gpio;
         s_ctrl_active_high = cfg->battery_ctrl_active_high;
-        const gpio_config_t io_cfg = {
-            .pin_bit_mask = 1ULL << s_ctrl_gpio,
-            .mode = GPIO_MODE_OUTPUT,
-            .pull_up_en = GPIO_PULLUP_DISABLE,
-            .pull_down_en = GPIO_PULLDOWN_DISABLE,
-            .intr_type = GPIO_INTR_DISABLE,
-        };
-        gpio_config(&io_cfg);
+        s_ctrl_pullup = cfg->battery_ctrl_pullup;
+        if (!s_ctrl_pullup) {
+            const gpio_config_t io_cfg = {
+                .pin_bit_mask = 1ULL << s_ctrl_gpio,
+                .mode = GPIO_MODE_OUTPUT,
+                .pull_up_en = GPIO_PULLUP_DISABLE,
+                .pull_down_en = GPIO_PULLDOWN_DISABLE,
+                .intr_type = GPIO_INTR_DISABLE,
+            };
+            gpio_config(&io_cfg);
+        }
         battery_divider_power(false);
     }
 
+    const adc_unit_t adc_unit = (adc_unit_t)cfg->battery_adc_unit;
     adc_oneshot_unit_init_cfg_t unit_cfg = {
-        .unit_id = BATTERY_ADC_UNIT,
+        .unit_id = adc_unit,
     };
     esp_err_t err = adc_oneshot_new_unit(&unit_cfg, &s_adc);
     if (err != ESP_OK) {
@@ -82,13 +121,23 @@ void battery_init(const tracker_config_t *cfg)
         return;
     }
 
+#if defined(CONFIG_IDF_TARGET_ESP32)
+    adc_cali_line_fitting_config_t cali_cfg = {
+        .unit_id = adc_unit,
+        .atten = atten_from_db(cfg->battery_adc_atten_db),
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+        .default_vref = 1100,
+    };
+    err = adc_cali_create_scheme_line_fitting(&cali_cfg, &s_cali);
+#else
     adc_cali_curve_fitting_config_t cali_cfg = {
-        .unit_id = BATTERY_ADC_UNIT,
+        .unit_id = adc_unit,
         .chan = (adc_channel_t)cfg->battery_adc_channel,
         .atten = atten_from_db(cfg->battery_adc_atten_db),
         .bitwidth = ADC_BITWIDTH_DEFAULT,
     };
     err = adc_cali_create_scheme_curve_fitting(&cali_cfg, &s_cali);
+#endif
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ADC calibration init failed: %s", esp_err_to_name(err));
         adc_oneshot_del_unit(s_adc);

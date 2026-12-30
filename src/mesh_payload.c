@@ -96,7 +96,7 @@ size_t mesh_encode_telemetry(const mesh_telemetry_input_t *in, uint8_t *out, siz
 size_t mesh_encode_nodeinfo(const mesh_nodeinfo_input_t *in, uint8_t *out, size_t out_size)
 {
     if (in == NULL || in->long_name == NULL || in->short_name == NULL ||
-        out == NULL || out_size == 0) {
+        in->hw_model == 0 || in->hw_model > 255 || out == NULL || out_size == 0) {
         return 0;
     }
 
@@ -106,7 +106,7 @@ size_t mesh_encode_nodeinfo(const mesh_nodeinfo_input_t *in, uint8_t *out, size_
     snprintf(ni.user.id, sizeof(ni.user.id), "!%08" PRIx32, in->node_num);
     copy_str(ni.user.long_name, sizeof(ni.user.long_name), in->long_name);
     copy_str(ni.user.short_name, sizeof(ni.user.short_name), in->short_name);
-    ni.user.hw_model = meshtastic_HardwareModel_HELTEC_V4;
+    ni.user.hw_model = (meshtastic_HardwareModel)in->hw_model;
     /* TX-only node: Client Mute role. */
     ni.user.role = meshtastic_Config_DeviceConfig_Role_CLIENT_MUTE;
 

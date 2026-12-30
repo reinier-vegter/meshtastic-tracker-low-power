@@ -1,13 +1,14 @@
-# Low-power Meshtastic GPS tracker firmware (Heltec WiFi LoRa 32 V4)
+# Low-power Meshtastic GPS tracker firmware
 
-Standalone ESP-IDF firmware for the Heltec V4 (ESP32-S3 + SX1262 + FEM + L76K GNSS):
-one wake/sleep cycle, L76K GNSS fix, and Meshtastic 2.7.26-compatible encrypted uplink packets
+Standalone ESP-IDF firmware, defaulting to the Heltec V4 (ESP32-S3 + SX1262 + FEM + L76K GNSS), with
+a generated board catalog for other ESP32/ESP32-S3/C3/C6 GPS boards borrowed from Meshtastic 2.7.26:
+one wake/sleep cycle, GNSS fix, and Meshtastic 2.7.26-compatible encrypted uplink packets
 (Position, Telemetry, NodeInfo) on a Meshtastic channel. It is TX-only: no Meshtastic phone API,
 no channel receive/relay, no display.
 
 Specification: [`REQUIREMENTS.md`](REQUIREMENTS.md). Design and verification gaps: [`DESIGN.md`](DESIGN.md).
 
-## Hardware assumptions
+## Hardware assumptions (default `heltec_v4`)
 
 - Heltec WiFi LoRa 32 V4 (16 MB flash), powered from a 5 V supply.
 - Battery support is chosen with one line in `config/tracker_local.h` (default `"liion_usb"`).
@@ -27,6 +28,42 @@ Specification: [`REQUIREMENTS.md`](REQUIREMENTS.md). Design and verification gap
   `ota_1` 0x650000/0x640000. The `nvs` partition is only for ESP-IDF/BLE internal data; tracker
   settings are not stored there and the firmware never erases it.
 
+## Generated board catalog (other ESP GPS boards)
+
+`boards/meshtastic/` is a checked-in generated import of Meshtastic `v2.7.26.54e0d8d` ESP32 GPS
+board descriptions. The platform is pinned and nothing is fetched at build time. The catalog has
+51 canonical boards from 65 upstream ESP GPS envs: 38 supported (descriptor generated) and 13
+catalog-only with recorded blockers (AXP192/AXP2101 PMU, BQ27220 gauge, IO expanders, `variant.cpp`
+hooks or unresolved symbols). Generated PlatformIO environments are included from
+`boards/meshtastic/envs.ini`; `heltec_v4` stays in `platformio.ini` as the default environment.
+
+```bash
+pio run -e heltec_v4                      # default; unchanged Heltec V4 pinout/behavior
+pio run -e esp32c3_super_mini             # one generated board env
+pio run -e <board_id>                     # any supported board id from boards/meshtastic/manifest.json
+```
+
+The build passes the board's `TRACKER_BOARD_INDEX` (default 0 = `heltec_v4`); radio type/FEM
+(GC1109/KCT8103L), GNSS enable/reset/standby pins and battery sensing wiring come from the selected
+descriptor. Generated boards cover SX1262/SX1268/LLCC68/RF95 radios. Support/verification state is
+recorded per board in `boards/meshtastic/manifest.json`: `catalog-only`, `unverified`,
+`compile-tested` (actually built), `bench-tested`, `low-power-verified`, `ota-verified`. Only the
+Heltec V4 has documented target hardware; no hardware verification was possible here, generated
+boards are unverified on hardware, and only the subset marked `compile-tested` has been built.
+
+To sync from a newer upstream checkout (local checkout + resolved `pio project config --json-output`,
+no network/build in the tool), follow [`tools/meshtastic_sync/AGENT_BRIEF.md`](tools/meshtastic_sync/AGENT_BRIEF.md):
+
+```bash
+python3 tools/meshtastic_sync/sync_boards.py \
+    --source /path/to/meshtastic --pio-json /path/to/pio-config.json --check
+```
+
+Remove `--check` to regenerate `boards/meshtastic/` and `boards/mst_*.json`. Generated files are
+never hand-edited; reviewed exceptions live only in `boards/meshtastic/overrides.json`. Upstream
+Meshtastic board definitions are GPL-3.0 (this repository is GPL-3.0); provenance is recorded in
+`manifest.json`.
+
 ## Battery, charging and sleep
 
 Pick **one** battery option in `config/tracker_local.h`:
@@ -43,9 +80,13 @@ Pick **one** battery option in `config/tracker_local.h`:
 | `"lead_acid_12v"` | 12 V flooded/wet-cell battery on the external divider | Divider on GPIO6 | 25 % (12.06 V) | 30 % (12.10 V) |
 | `"agm_gel_12v"` | 12 V AGM or gel battery on the external divider | Divider on GPIO6 | 25 % (12.01 V) | 30 % (12.06 V) |
 
-Each option also sets the wiring pins, ADC calibration, battery percentage curve and protection
-policy. You normally only edit `TRACKER_BATTERY_TYPE`; the other values are there for advanced
-overrides (see `config/tracker_local.example.h` and `docs/hardware/12v-sense.md`).
+Each option also sets the chemistry, OCV curve and protection policy. On the default Heltec V4
+these table rows match the board hardware (Li-ion GPIO1/ADC1_CH0 with GPIO37 control; 12 V
+explicit divider on GPIO6/ADC1_CH5). On other boards the descriptor supplies the board's ADC wiring,
+any reviewed custom pack OCV/absent floor, and control/pull-up settings; the explicit-wiring 12 V
+profiles keep their GPIO6/ADC1_CH5 divider wiring. A board with no supported battery ADC requires
+`TRACKER_BATTERY_TYPE "none"`. You normally only edit `TRACKER_BATTERY_TYPE`; the other values are
+advanced overrides (see `config/tracker_local.example.h` and `docs/hardware/12v-sense.md`).
 
 **Sleep and charging in plain terms**
 
@@ -119,9 +160,10 @@ Core on Python 3.15 that the pioarduino builder rejects):
 
 ```bash
 export PATH="$HOME/.venvs/pioarduino/bin:$PATH"
-pio run -e heltec_v4          # build; ESP-IDF 5.5.5 via pioarduino 55.03.312
-bash test/host/test.sh        # host unit tests (11 suites; mesh_frame needs OpenSSL libcrypto)
-pio run -e heltec_v4 -t size  # size report
+pio run -e heltec_v4                   # build; ESP-IDF 5.5.5 via pioarduino 55.03.312
+pio run -e heltec_wireless_tracker_v2  # example generated board env
+bash test/host/test.sh                 # host unit tests (14 suites; mesh_frame needs OpenSSL libcrypto)
+pio run -e heltec_v4 -t size           # size report
 ```
 
 Output: `.pio/build/heltec_v4/firmware.bin` (OTA image) and `firmware.factory.bin` (full image at
@@ -149,9 +191,11 @@ and no tracker configuration in NVS.
   digits, or Meshtastic-app base64 decoding to 1/16/32 bytes), frequency/modem settings, hop limit,
   TX power, node number/names, wake intervals, movement threshold, battery flavour
   `TRACKER_BATTERY_TYPE` with optional `TRACKER_BATTERY_LOW_BATT_PCT` / `TRACKER_BATTERY_HARD_OFF`
-  and advanced battery overrides, OTA
-  window/progress timeout, GNSS timeouts/strategy, FEM selection. Never commit it (the PSK is
-  inside); it is compiled into the app image. The template's LoRa defaults are EU_868,
+  and advanced battery overrides (including `TRACKER_BATTERY_ADC_UNIT` and
+  `TRACKER_BATTERY_CTRL_PULLUP` for board/override wiring), OTA
+  window/progress timeout, GNSS timeouts/strategy, FEM selection. Board selection is the PlatformIO
+  environment / `TRACKER_BOARD_INDEX` (default 0 = Heltec V4), not a config macro. Never commit it
+  (the PSK is inside); it is compiled into the app image. The template's LoRa defaults are EU_868,
   BW 62.5 kHz / UI "62 kHz", SF 7, CR 5, frequency override 869.618 MHz, hop limit 3,
   TX power 27 dBm, sync 0x2B, preamble 16.
 - `src/config.c` validates the compiled settings at boot. If ordinary settings are invalid (e.g.
@@ -259,14 +303,18 @@ BLE OTA window.
 
 - `config/`: `tracker_local.h` (gitignored local config incl. PSK and node identity),
   `tracker_local.example.h` (repo template with placeholders).
-- `src/`: `main.c`, `config.c/.h`, `state.c/.h`, `battery.c/.h`, `battery_math.c/.h`, `battery_profile.c/.h`, `schedule.c/.h`,
+- `src/`: `main.c`, `board.c/.h`, `board_power.c/.h`, `config.c/.h`, `state.c/.h`, `battery.c/.h`, `battery_math.c/.h`, `battery_profile.c/.h`, `schedule.c/.h`,
   `gnss.c/.h`, `gnss_parse.c/.h`, `radio.cpp/.h`, `fem_power.c/.h`, `mesh_format.c/.h`,
   `mesh_payload.c/.h`, `mesh_frame.c/.h`, `mesh_tx.c/.h`, `ota.c/.h`, `idf_component.yml`.
 - `components/`: vendored `nanopb` 0.4.9.3, Meshtastic 2.7.26 generated protos (GPL-3.0), `minmea`
   (patched `minmea_timegm` for ESP-IDF newlib), `ble_ota` 0.1.18 with authenticated-pairing patches
   (`components/ble_ota/PATCHES.md`), and `RadioLib` 8.0.0 with bounded SX126x BUSY waits
   (`components/RadioLib/PATCHES.md`); `components/README.md` records provenance.
-- `test/host/`: assert-based host tests; `test/host/test.sh` runner.
+- `boards/meshtastic/`: generated catalog (`manifest.json`, `boards_generated.h`, `envs.ini`,
+  partition tables, sdkconfig defaults) plus hand-edited `overrides.json`; `boards/mst_*.json`
+  generated board definitions. `tools/meshtastic_sync/sync_boards.py` and
+  `tools/meshtastic_sync/AGENT_BRIEF.md` are the import tool and periodic-agent brief.
+- `test/host/`: assert-based and Python fixture host tests; `test/host/test.sh` runner.
 - `docs/hardware/`: 12 V battery divider schematic, stripboard layout and BOM notes.
 - `boards/heltec_v4.json`, `partitions.csv`, `sdkconfig.defaults`, `platformio.ini`, `version.txt`.
 - [`DESIGN.md`](DESIGN.md), [`REQUIREMENTS.md`](REQUIREMENTS.md), [`VERIFICATION.md`](VERIFICATION.md).

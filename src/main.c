@@ -5,9 +5,15 @@
 
 #include "battery.h"
 #include "battery_math.h"
+#include "board.h"
+#include "board_power.h"
 #include "config.h"
 #include "driver/gpio.h"
+#include "sdkconfig.h"
+#include "soc/soc_caps.h"
+#if defined(SOC_USB_SERIAL_JTAG_SUPPORTED) && SOC_USB_SERIAL_JTAG_SUPPORTED
 #include "driver/usb_serial_jtag.h"
+#endif
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_sleep.h"
@@ -27,13 +33,19 @@ static const char *TAG = "tracker";
 
 static bool usb_host_connected(void)
 {
+#if defined(CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG) && \
+    defined(SOC_USB_SERIAL_JTAG_SUPPORTED) && SOC_USB_SERIAL_JTAG_SUPPORTED
     return usb_serial_jtag_is_connected();
+#else
+    return false;
+#endif
 }
 
 static void enter_timed_deep_sleep(uint32_t seconds)
 {
     g_rtc_state.uptime_s += seconds;
     ESP_LOGI(TAG, "deep sleep for %" PRIu32 " s (uptime=%" PRIu32 " s)", seconds, g_rtc_state.uptime_s);
+    board_power_sleep();
     gpio_deep_sleep_hold_en();
     esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL);
     esp_deep_sleep_start();
@@ -42,6 +54,7 @@ static void enter_timed_deep_sleep(uint32_t seconds)
 static void enter_permanent_sleep(void)
 {
     ESP_LOGE(TAG, "battery depleted: permanent deep sleep until reset");
+    board_power_sleep();
     gpio_deep_sleep_hold_en();
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
     esp_deep_sleep_start();
@@ -50,13 +63,13 @@ static void enter_permanent_sleep(void)
 void app_main(void)
 {
     const esp_app_desc_t *desc = esp_app_get_description();
-    ESP_LOGI(TAG, "meshtastic tracker %s", desc->version);
+    ESP_LOGI(TAG, "meshtastic tracker %s (board %s)", desc->version, board_current()->id);
 
-    /* Watchdog covers the main task (subscribed below), the OTA writer and both idle
+    /* Watchdog covers the main task (subscribed below), the OTA writer and all idle
      * tasks; timeout panics and resets (reset reason is not POWERON/EXT, so no BLE). */
     const esp_task_wdt_config_t twdt_cfg = {
         .timeout_ms = TASK_WDT_TIMEOUT_MS,
-        .idle_core_mask = (1u << 0) | (1u << 1),
+        .idle_core_mask = (uint32_t)((1u << SOC_CPU_CORES_NUM) - 1u),
         .trigger_panic = true,
     };
     if (esp_task_wdt_reconfigure(&twdt_cfg) != ESP_OK) {
@@ -87,6 +100,7 @@ void app_main(void)
     if (!cfg_valid) {
         ESP_LOGE(TAG, "no valid configuration; transmissions disabled");
     }
+    board_power_init();
     esp_task_wdt_reset();
 
     const bool battery_enabled = cfg.battery_enabled;

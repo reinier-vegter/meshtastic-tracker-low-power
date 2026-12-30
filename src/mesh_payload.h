@@ -33,6 +33,7 @@ typedef struct {
     uint32_t node_num;
     const char *long_name;
     const char *short_name;
+    uint16_t hw_model; /* Meshtastic HardwareModel enum (board catalog descriptor) */
 } mesh_nodeinfo_input_t;
 
 size_t mesh_encode_position(const mesh_position_input_t *in, uint8_t *out, size_t out_size);

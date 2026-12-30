@@ -50,6 +50,7 @@ static void set_liion(tracker_battery_profile_t *p)
 static void set_lead_acid_hw(tracker_battery_profile_t *p, const uint16_t *ocv)
 {
     p->enabled = true;
+    p->explicit_wiring = true;
     p->gpio = 6;
     p->adc_channel = 5;
     p->ctrl_gpio = -1;

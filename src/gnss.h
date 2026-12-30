@@ -16,15 +16,15 @@ typedef struct {
     uint16_t vdop_centi;
 } tracker_fix_t;
 
-/* Configures GNSS power/control pins and UART1 (9600, TX38/RX39), releases deep-sleep holds
- * and prepares the L76K according to cfg->gnss_strategy. */
+/* Configures the selected board's GNSS control pins and UART1, releases deep-sleep holds
+ * and prepares the module according to cfg->gnss_strategy. */
 void gnss_init(const tracker_config_t *cfg);
 
 /* Waits up to timeout_ms for a valid GGA/RMC fix; fills *fix and returns true on success. */
 bool gnss_acquire_fix(tracker_fix_t *fix, uint32_t timeout_ms);
 
-/* Places the L76K in standby (strategy standby) or powers it down, and holds pins for deep sleep. */
+/* Places the module in standby (strategy standby) or powers it down, and holds pins for deep sleep. */
 void gnss_sleep(const tracker_config_t *cfg);
 
-/* Forces VGNSS off and holds safe levels (used for permanent low-battery sleep, even before gnss_init). */
+/* Forces GNSS off and holds safe levels (used for permanent low-battery sleep, even before gnss_init). */
 void gnss_power_off(void);

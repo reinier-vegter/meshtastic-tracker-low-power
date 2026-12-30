@@ -1,0 +1,24 @@
+{
+  "build": {
+    "cmake_extra_args": "-DSDKCONFIG_DEFAULTS=boards/meshtastic/sdkconfig.esp32c3_super_mini.defaults -DTRACKER_BOARD_INDEX=6",
+    "core": "esp32",
+    "f_cpu": "160000000L",
+    "f_flash": "80000000L",
+    "flash_mode": "qio",
+    "mcu": "esp32c3",
+    "partitions": "boards/meshtastic/partitions_4mb.csv"
+  },
+  "frameworks": [
+    "arduino",
+    "espidf"
+  ],
+  "name": "esp32c3_super_mini (esp32c3_super_mini)",
+  "upload": {
+    "flash_size": "4MB",
+    "maximum_ram_size": 327680,
+    "maximum_size": 4194304,
+    "speed": 460800
+  },
+  "url": "https://github.com/meshtastic/firmware",
+  "vendor": "Meshtastic"
+}

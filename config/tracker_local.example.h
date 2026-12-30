@@ -28,6 +28,11 @@
 #define TRACKER_LONG_NAME "meshtastic-tracker"
 #define TRACKER_SHORT_NAME "MT"
 
+/* Board: selected at build time by the PlatformIO environment / TRACKER_BOARD_INDEX
+ * (default 0 = Heltec WiFi LoRa 32 V4; see boards/meshtastic/manifest.json for the
+ * generated board ids and support/verification tiers). GNSS, radio/FEM and battery
+ * sensing wiring come from the selected board descriptor. */
+
 /* Sleep/wake and reporting. */
 #define TRACKER_INTERVAL_DEFAULT_S 900
 #define TRACKER_INTERVAL_FAST_S 300
@@ -43,7 +48,11 @@
  *   "agm_gel_12v"   12 V AGM/gel battery on the external divider (GPIO6/ADC1_CH5)
  * Lead-acid/AGM/gel sleep at 25 % SoC by default; Li-ion at 0 %. Confirmed low
  * enters deep sleep and wakes hourly to check recovery (no GNSS/TX/BLE while low).
- * Solar charging is board hardware; "liion_solar" only adjusts recovery policy. */
+ * Solar charging is board hardware; "liion_solar" only adjusts recovery policy.
+ * On a board with battery sensing, the board descriptor supplies the wiring/ADC
+ * (and any reviewed board pack OCV); the flavour supplies chemistry/policy. The
+ * explicit-wiring 12 V profiles keep the GPIO6/ADC1_CH5 divider above. Boards with
+ * no supported battery ADC must use "none". */
 #define TRACKER_BATTERY_TYPE "liion_usb"
 
 /* Optional simple overrides (uncomment to change the flavour default): */
@@ -52,8 +61,9 @@
 
 /* Advanced overrides for custom hardware/chemistry (normally left unset; see
  * docs/hardware/12v-sense.md): TRACKER_BATTERY_ADC_MULTIPLIER,
- * TRACKER_BATTERY_GPIO, TRACKER_BATTERY_ADC_CHANNEL, TRACKER_BATTERY_CTRL_GPIO,
- * TRACKER_BATTERY_CTRL_ACTIVE_HIGH, TRACKER_BATTERY_ADC_ATTEN_DB,
+ * TRACKER_BATTERY_GPIO, TRACKER_BATTERY_ADC_UNIT, TRACKER_BATTERY_ADC_CHANNEL,
+ * TRACKER_BATTERY_CTRL_GPIO, TRACKER_BATTERY_CTRL_ACTIVE_HIGH,
+ * TRACKER_BATTERY_CTRL_PULLUP, TRACKER_BATTERY_ADC_ATTEN_DB,
  * TRACKER_BATTERY_OCV_POINTS + TRACKER_BATTERY_OCV_MV, TRACKER_BATTERY_ABSENT_MV,
  * TRACKER_BATTERY_CHARGING_ENTER_MV + TRACKER_BATTERY_CHARGING_EXIT_MV (0/0 disables),
  * TRACKER_BATTERY_RECHECK_S, TRACKER_BATTERY_LOW_BATT_CONFIRM_COUNT,

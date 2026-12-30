@@ -1,0 +1,5126 @@
+{
+  "boards": [
+    {
+      "blockers": [
+        "variant_cpp_hook"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "9m2ibr_aprs_lora_tracker",
+      "env": null,
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "PRIVATE_HW",
+        "source": "architecture",
+        "value": 255
+      },
+      "id": "9m2ibr_aprs_lora_tracker",
+      "index": null,
+      "notes": [],
+      "sdkconfig_defaults": null,
+      "soc": "esp32",
+      "status": "catalog-only",
+      "upstream_board": "esp32doit-devkit-v1",
+      "upstream_envs": [
+        "9m2ibr_aprs_lora_tracker"
+      ],
+      "upstream_variant": "variants/esp32/diy/9m2ibr_aprs_lora_tracker",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_chatter2.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 1500,
+          "adc_channel": 6,
+          "adc_unit": 0,
+          "atten_db": 2.5,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 34,
+          "has_custom_ocv": true,
+          "kind": "adc",
+          "multiplier": 5.0,
+          "ocv_mv": [
+            4740,
+            4200,
+            4050,
+            3900,
+            3840,
+            3750,
+            3690,
+            3570,
+            3450,
+            3300,
+            3000
+          ]
+        },
+        "blockers": [],
+        "board": "esp32doit-devkit-v1",
+        "display_name": "chatter2",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 2,
+          "standby_pin": -1,
+          "tx": 13
+        },
+        "hw_model": 56,
+        "hw_model_name": "CHATTER_2",
+        "hw_model_source": "architecture",
+        "hw_vendor": "CHATTER_2",
+        "hw_vendor_value": 56,
+        "id": "chatter2",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 4,
+            "cs": 14,
+            "dio2_rf_switch": true,
+            "irq": 18,
+            "max_power": 22,
+            "miso": 17,
+            "mosi": 5,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": -1,
+            "rxen": -1,
+            "sck": 16,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          },
+          {
+            "busy": 4,
+            "cs": 14,
+            "dio2_rf_switch": true,
+            "irq": 18,
+            "max_power": 22,
+            "miso": 17,
+            "mosi": 5,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": -1,
+            "rxen": -1,
+            "sck": 16,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "llcc68"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/chatter2"
+      },
+      "display_name": "chatter2",
+      "env": "chatter2",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "CHATTER_2",
+        "source": "architecture",
+        "value": 56
+      },
+      "id": "chatter2",
+      "index": 1,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.chatter2.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "esp32doit-devkit-v1",
+      "upstream_envs": [
+        "chatter2"
+      ],
+      "upstream_variant": "variants/esp32/chatter2",
+      "verification": "compile-tested"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_ebyte_esp32_s3.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "ESP32-S3-WROOM-1-N4",
+        "display_name": "EBYTE_ESP32-S3",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 4,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": 15,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 17,
+          "standby_pin": -1,
+          "tx": 16
+        },
+        "hw_model": 54,
+        "hw_model_name": "EBYTE_ESP32_S3",
+        "hw_model_source": "architecture",
+        "hw_vendor": "EBYTE_ESP32_S3",
+        "hw_vendor_value": 54,
+        "id": "ebyte_esp32_s3",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 41,
+            "cs": 14,
+            "dio2_rf_switch": true,
+            "irq": 42,
+            "max_power": 22,
+            "miso": 39,
+            "mosi": 38,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 40,
+            "rxen": 10,
+            "sck": 21,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          },
+          {
+            "busy": 41,
+            "cs": 14,
+            "dio2_rf_switch": true,
+            "irq": 42,
+            "max_power": 22,
+            "miso": 39,
+            "mosi": 38,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 40,
+            "rxen": 10,
+            "sck": 21,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1268"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/EBYTE_ESP32-S3"
+      },
+      "display_name": "EBYTE_ESP32-S3",
+      "env": "ebyte_esp32_s3",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "EBYTE_ESP32_S3",
+        "source": "architecture",
+        "value": 54
+      },
+      "id": "ebyte_esp32_s3",
+      "index": 2,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.ebyte_esp32_s3.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "ESP32-S3-WROOM-1-N4",
+      "upstream_envs": [
+        "EBYTE_ESP32-S3"
+      ],
+      "upstream_variant": "variants/esp32s3/EBYTE_ESP32-S3",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_elecrow_adv1_43_50_70_tft.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "crowpanel",
+        "display_name": "Crowpanel Adv 4.3/5.0/7.0 TFT",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": true,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 19,
+          "standby_pin": -1,
+          "tx": 20
+        },
+        "hw_model": 97,
+        "hw_model_name": "CROWPANEL",
+        "hw_model_source": "metadata",
+        "hw_vendor": "CROWPANEL",
+        "hw_vendor_value": 97,
+        "id": "elecrow_adv1_43_50_70_tft",
+        "notes": [
+          "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+        ],
+        "radios": [
+          {
+            "busy": 2,
+            "cs": 0,
+            "dio2_rf_switch": true,
+            "irq": 20,
+            "max_power": 22,
+            "miso": 4,
+            "mosi": 6,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 19,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 33,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/elecrow_panel"
+      },
+      "display_name": "Crowpanel Adv 4.3/5.0/7.0 TFT",
+      "env": "elecrow_adv1_43_50_70_tft",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "CROWPANEL",
+        "source": "metadata",
+        "value": 97
+      },
+      "id": "elecrow_adv1_43_50_70_tft",
+      "index": 3,
+      "notes": [
+        "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+      ],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.elecrow_adv1_43_50_70_tft.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "crowpanel",
+      "upstream_envs": [
+        "elecrow-adv1-43-50-70-tft"
+      ],
+      "upstream_variant": "variants/esp32s3/elecrow_panel",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_elecrow_adv_24_28_tft.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "crowpanel",
+        "display_name": "Crowpanel Adv 2.4/2.8 TFT",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": true,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 18,
+          "standby_pin": -1,
+          "tx": 17
+        },
+        "hw_model": 97,
+        "hw_model_name": "CROWPANEL",
+        "hw_model_source": "metadata",
+        "hw_vendor": "CROWPANEL",
+        "hw_vendor_value": 97,
+        "id": "elecrow_adv_24_28_tft",
+        "notes": [
+          "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+        ],
+        "radios": [
+          {
+            "busy": 46,
+            "cs": 0,
+            "dio2_rf_switch": true,
+            "irq": 1,
+            "max_power": 22,
+            "miso": 9,
+            "mosi": 3,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 2,
+            "rxen": -1,
+            "sck": 10,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 33,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/elecrow_panel"
+      },
+      "display_name": "Crowpanel Adv 2.4/2.8 TFT",
+      "env": "elecrow_adv_24_28_tft",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "CROWPANEL",
+        "source": "metadata",
+        "value": 97
+      },
+      "id": "elecrow_adv_24_28_tft",
+      "index": 4,
+      "notes": [
+        "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+      ],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.elecrow_adv_24_28_tft.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "crowpanel",
+      "upstream_envs": [
+        "elecrow-adv-24-28-tft"
+      ],
+      "upstream_variant": "variants/esp32s3/elecrow_panel",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_elecrow_adv_35_tft.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "crowpanel",
+        "display_name": "Crowpanel Adv 3.5 TFT",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": true,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 18,
+          "standby_pin": -1,
+          "tx": 17
+        },
+        "hw_model": 97,
+        "hw_model_name": "CROWPANEL",
+        "hw_model_source": "metadata",
+        "hw_vendor": "CROWPANEL",
+        "hw_vendor_value": 97,
+        "id": "elecrow_adv_35_tft",
+        "notes": [
+          "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+        ],
+        "radios": [
+          {
+            "busy": 46,
+            "cs": 0,
+            "dio2_rf_switch": true,
+            "irq": 1,
+            "max_power": 22,
+            "miso": 9,
+            "mosi": 3,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 2,
+            "rxen": -1,
+            "sck": 10,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 33,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/elecrow_panel"
+      },
+      "display_name": "Crowpanel Adv 3.5 TFT",
+      "env": "elecrow_adv_35_tft",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "CROWPANEL",
+        "source": "metadata",
+        "value": 97
+      },
+      "id": "elecrow_adv_35_tft",
+      "index": 5,
+      "notes": [
+        "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+      ],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.elecrow_adv_35_tft.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "crowpanel",
+      "upstream_envs": [
+        "elecrow-adv-35-tft"
+      ],
+      "upstream_variant": "variants/esp32s3/elecrow_panel",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_esp32c3_super_mini.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "esp32-c3-devkitm-1",
+        "display_name": "esp32c3_super_mini",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 4,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 20,
+          "standby_pin": -1,
+          "tx": 21
+        },
+        "hw_model": 255,
+        "hw_model_name": "PRIVATE_HW",
+        "hw_model_source": "architecture",
+        "hw_vendor": "PRIVATE_HW",
+        "hw_vendor_value": 255,
+        "id": "esp32c3_super_mini",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 4,
+            "cs": 8,
+            "dio2_rf_switch": false,
+            "irq": 3,
+            "max_power": 22,
+            "miso": 6,
+            "mosi": 7,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 5,
+            "rxen": 2,
+            "sck": 10,
+            "tcxo_optional": true,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          },
+          {
+            "busy": 4,
+            "cs": 8,
+            "dio2_rf_switch": false,
+            "irq": 3,
+            "max_power": 22,
+            "miso": 6,
+            "mosi": 7,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 5,
+            "rxen": 2,
+            "sck": 10,
+            "tcxo_optional": true,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1268"
+          },
+          {
+            "busy": 4,
+            "cs": 8,
+            "dio2_rf_switch": false,
+            "irq": 3,
+            "max_power": 22,
+            "miso": 6,
+            "mosi": 7,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 5,
+            "rxen": 2,
+            "sck": 10,
+            "tcxo_optional": true,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "llcc68"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32c3",
+        "variant": "variants/esp32c3/diy/esp32c3_super_mini"
+      },
+      "display_name": "esp32c3_super_mini",
+      "env": "esp32c3_super_mini",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "PRIVATE_HW",
+        "source": "architecture",
+        "value": 255
+      },
+      "id": "esp32c3_super_mini",
+      "index": 6,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.esp32c3_super_mini.defaults",
+      "soc": "esp32c3",
+      "status": "supported",
+      "upstream_board": "esp32-c3-devkitm-1",
+      "upstream_envs": [
+        "esp32c3_super_mini"
+      ],
+      "upstream_variant": "variants/esp32c3/diy/esp32c3_super_mini",
+      "verification": "compile-tested"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_heltec_capsule_sensor_v3.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 6,
+          "adc_unit": 0,
+          "atten_db": 2.5,
+          "ctrl_active_high": true,
+          "ctrl_pin": 36,
+          "ctrl_pullup": false,
+          "gpio": 7,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 5.1205,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_wifi_lora_32_V3",
+        "display_name": "heltec_capsule_sensor_v3",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 8,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": 21,
+          "optional": false,
+          "reset_assert_high": false,
+          "reset_pin": 3,
+          "rx": 5,
+          "standby_pin": -1,
+          "tx": 4
+        },
+        "hw_model": 65,
+        "hw_model_name": "HELTEC_CAPSULE_SENSOR_V3",
+        "hw_model_source": "architecture",
+        "hw_vendor": "HELTEC_CAPSULE_SENSOR_V3",
+        "hw_vendor_value": 65,
+        "id": "heltec_capsule_sensor_v3",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 13,
+            "cs": 8,
+            "dio2_rf_switch": true,
+            "irq": 14,
+            "max_power": 22,
+            "miso": 11,
+            "mosi": 10,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 12,
+            "rxen": -1,
+            "sck": 9,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/heltec_capsule_sensor_v3"
+      },
+      "display_name": "heltec_capsule_sensor_v3",
+      "env": "heltec_capsule_sensor_v3",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "HELTEC_CAPSULE_SENSOR_V3",
+        "source": "architecture",
+        "value": 65
+      },
+      "id": "heltec_capsule_sensor_v3",
+      "index": 7,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.heltec_capsule_sensor_v3.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "heltec_wifi_lora_32_V3",
+      "upstream_envs": [
+        "heltec_capsule_sensor_v3"
+      ],
+      "upstream_variant": "variants/esp32s3/heltec_capsule_sensor_v3",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_heltec_v1.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 4,
+          "adc_unit": 1,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 13,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 3.2,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_wifi_lora_32",
+        "display_name": "Heltec V1",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 36,
+          "standby_pin": -1,
+          "tx": 33
+        },
+        "hw_model": 11,
+        "hw_model_name": "HELTEC_V1",
+        "hw_model_source": "metadata",
+        "hw_vendor": "PRIVATE_HW",
+        "hw_vendor_value": 255,
+        "id": "heltec_v1",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 26,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 14,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/heltec_v1"
+      },
+      "display_name": "Heltec V1",
+      "env": "heltec_v1",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "HELTEC_V1",
+        "source": "metadata",
+        "value": 11
+      },
+      "id": "heltec_v1",
+      "index": 8,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.heltec_v1.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "heltec_wifi_lora_32",
+      "upstream_envs": [
+        "heltec-v1"
+      ],
+      "upstream_variant": "variants/esp32/heltec_v1",
+      "verification": "compile-tested"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_heltec_v2_0.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 4,
+          "adc_unit": 1,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 13,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 3.2,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_wifi_lora_32_V2",
+        "display_name": "Heltec V2.0",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 8,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 36,
+          "standby_pin": -1,
+          "tx": 33
+        },
+        "hw_model": 5,
+        "hw_model_name": "HELTEC_V2_0",
+        "hw_model_source": "metadata",
+        "hw_vendor": "PRIVATE_HW",
+        "hw_vendor_value": 255,
+        "id": "heltec_v2_0",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 26,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 14,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": true,
+          "vext_on_high": false,
+          "vext_pin": 21
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/heltec_v2"
+      },
+      "display_name": "Heltec V2.0",
+      "env": "heltec_v2_0",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "HELTEC_V2_0",
+        "source": "metadata",
+        "value": 5
+      },
+      "id": "heltec_v2_0",
+      "index": 9,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.heltec_v2_0.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "heltec_wifi_lora_32_V2",
+      "upstream_envs": [
+        "heltec-v2_0"
+      ],
+      "upstream_variant": "variants/esp32/heltec_v2",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_heltec_v2_1.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 1,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 37,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 3.2,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_wifi_lora_32_V2",
+        "display_name": "Heltec V2.1",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 8,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": 37,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 36,
+          "standby_pin": -1,
+          "tx": 33
+        },
+        "hw_model": 10,
+        "hw_model_name": "HELTEC_V2_1",
+        "hw_model_source": "metadata",
+        "hw_vendor": "PRIVATE_HW",
+        "hw_vendor_value": 255,
+        "id": "heltec_v2_1",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 26,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 14,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": true,
+          "vext_on_high": false,
+          "vext_pin": 21
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/heltec_v2.1"
+      },
+      "display_name": "Heltec V2.1",
+      "env": "heltec_v2_1",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "HELTEC_V2_1",
+        "source": "metadata",
+        "value": 10
+      },
+      "id": "heltec_v2_1",
+      "index": 10,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.heltec_v2_1.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "heltec_wifi_lora_32_V2",
+      "upstream_envs": [
+        "heltec-v2_1"
+      ],
+      "upstream_variant": "variants/esp32/heltec_v2.1",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/heltec_v4.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 2.5,
+          "ctrl_active_high": true,
+          "ctrl_pin": 37,
+          "ctrl_pullup": false,
+          "gpio": 1,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 5.1205,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_v4",
+        "display_name": "Heltec WiFi LoRa 32 V4",
+        "fem": {
+          "gc_csd": 2,
+          "gc_tx_en": 46,
+          "kct_csd": 2,
+          "kct_ctx": 5,
+          "kind": "both",
+          "pa_power": 7
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": false,
+          "enable_pin": 34,
+          "optional": false,
+          "reset_assert_high": false,
+          "reset_pin": 42,
+          "rx": 39,
+          "standby_pin": 40,
+          "tx": 38
+        },
+        "hw_model": 110,
+        "hw_model_name": "HELTEC_V4",
+        "hw_model_source": "metadata",
+        "hw_vendor": "HELTEC_V4",
+        "hw_vendor_value": 110,
+        "id": "heltec_v4",
+        "notes": [
+          "Preserve the existing Heltec V4 board setup: VEXT (GPIO36) is not driven, as in the tracker firmware before the board catalog."
+        ],
+        "radios": [
+          {
+            "busy": 13,
+            "cs": 8,
+            "dio2_rf_switch": true,
+            "irq": 14,
+            "max_power": 22,
+            "miso": 11,
+            "mosi": 10,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 12,
+            "rxen": -1,
+            "sck": 9,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/heltec_v4"
+      },
+      "display_name": "Heltec WiFi LoRa 32 V4",
+      "env": null,
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "HELTEC_V4",
+        "source": "metadata",
+        "value": 110
+      },
+      "id": "heltec_v4",
+      "index": 0,
+      "notes": [
+        "Preserve the existing Heltec V4 board setup: VEXT (GPIO36) is not driven, as in the tracker firmware before the board catalog."
+      ],
+      "sdkconfig_defaults": "sdkconfig.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "heltec_v4",
+      "upstream_envs": [
+        "heltec-v4",
+        "heltec-v4-tft"
+      ],
+      "upstream_variant": "variants/esp32s3/heltec_v4",
+      "verification": "compile-tested"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_heltec_v4_r8.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 2.5,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 1,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 5.0715,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_v4_r8",
+        "display_name": "Heltec V4 R8",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": 2,
+          "kct_ctx": 5,
+          "kind": "kct",
+          "pa_power": 7
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": false,
+          "enable_pin": 42,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 39,
+          "standby_pin": -1,
+          "tx": 38
+        },
+        "hw_model": 132,
+        "hw_model_name": "HELTEC_V4_R8",
+        "hw_model_source": "metadata",
+        "hw_vendor": "PRIVATE_HW",
+        "hw_vendor_value": 255,
+        "id": "heltec_v4_r8",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 13,
+            "cs": 8,
+            "dio2_rf_switch": true,
+            "irq": 14,
+            "max_power": 22,
+            "miso": 11,
+            "mosi": 10,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 12,
+            "rxen": -1,
+            "sck": 9,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": true,
+          "vext_on_high": false,
+          "vext_pin": 40
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/heltec_v4_r8"
+      },
+      "display_name": "Heltec V4 R8",
+      "env": "heltec_v4_r8",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "HELTEC_V4_R8",
+        "source": "metadata",
+        "value": 132
+      },
+      "id": "heltec_v4_r8",
+      "index": 11,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.heltec_v4_r8.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "heltec_v4_r8",
+      "upstream_envs": [
+        "heltec-v4-r8-oled",
+        "heltec-v4-r8-tft"
+      ],
+      "upstream_variant": "variants/esp32s3/heltec_v4_r8",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_heltec_wireless_tracker.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 2.5,
+          "ctrl_active_high": true,
+          "ctrl_pin": 2,
+          "ctrl_pullup": true,
+          "gpio": 1,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 5.1205,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_wireless_tracker",
+        "display_name": "Heltec Wireless Tracker V1.1",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 8,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 115200,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": false,
+          "reset_pin": 35,
+          "rx": 33,
+          "standby_pin": -1,
+          "tx": 34
+        },
+        "hw_model": 48,
+        "hw_model_name": "HELTEC_WIRELESS_TRACKER",
+        "hw_model_source": "metadata",
+        "hw_vendor": "PRIVATE_HW",
+        "hw_vendor_value": 255,
+        "id": "heltec_wireless_tracker",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 13,
+            "cs": 8,
+            "dio2_rf_switch": true,
+            "irq": 14,
+            "max_power": 22,
+            "miso": 11,
+            "mosi": 10,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 12,
+            "rxen": -1,
+            "sck": 9,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": true,
+          "vext_on_high": true,
+          "vext_pin": 3
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/heltec_wireless_tracker"
+      },
+      "display_name": "Heltec Wireless Tracker V1.1",
+      "env": "heltec_wireless_tracker",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "HELTEC_WIRELESS_TRACKER",
+        "source": "metadata",
+        "value": 48
+      },
+      "id": "heltec_wireless_tracker",
+      "index": 12,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.heltec_wireless_tracker.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "heltec_wireless_tracker",
+      "upstream_envs": [
+        "heltec-wireless-tracker"
+      ],
+      "upstream_variant": "variants/esp32s3/heltec_wireless_tracker",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_heltec_wireless_tracker_v1_0.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 2.5,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 1,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 5.1205,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_wireless_tracker",
+        "display_name": "Heltec Wireless Tracker V1.0",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 8,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 115200,
+          "enable_active_high": false,
+          "enable_pin": 37,
+          "optional": false,
+          "reset_assert_high": false,
+          "reset_pin": 35,
+          "rx": 33,
+          "standby_pin": -1,
+          "tx": 34
+        },
+        "hw_model": 58,
+        "hw_model_name": "HELTEC_WIRELESS_TRACKER_V1_0",
+        "hw_model_source": "metadata",
+        "hw_vendor": "PRIVATE_HW",
+        "hw_vendor_value": 255,
+        "id": "heltec_wireless_tracker_v1_0",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 13,
+            "cs": 8,
+            "dio2_rf_switch": true,
+            "irq": 14,
+            "max_power": 22,
+            "miso": 11,
+            "mosi": 10,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 12,
+            "rxen": -1,
+            "sck": 9,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": true,
+          "vext_on_high": false,
+          "vext_pin": 36
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/heltec_wireless_tracker_V1_0"
+      },
+      "display_name": "Heltec Wireless Tracker V1.0",
+      "env": "heltec_wireless_tracker_v1_0",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "HELTEC_WIRELESS_TRACKER_V1_0",
+        "source": "metadata",
+        "value": 58
+      },
+      "id": "heltec_wireless_tracker_v1_0",
+      "index": 13,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.heltec_wireless_tracker_v1_0.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "heltec_wireless_tracker",
+      "upstream_envs": [
+        "heltec-wireless-tracker-V1-0"
+      ],
+      "upstream_variant": "variants/esp32s3/heltec_wireless_tracker_V1_0",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_heltec_wireless_tracker_v2.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 2.5,
+          "ctrl_active_high": true,
+          "ctrl_pin": 2,
+          "ctrl_pullup": true,
+          "gpio": 1,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 5.1205,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_wireless_tracker_v2",
+        "display_name": "Heltec Wireless Tracker V2",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": 4,
+          "kct_ctx": 5,
+          "kind": "kct",
+          "pa_power": 7
+        },
+        "flash_freq": "80M",
+        "flash_mb": 8,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 115200,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": false,
+          "reset_pin": 35,
+          "rx": 33,
+          "standby_pin": -1,
+          "tx": 34
+        },
+        "hw_model": 113,
+        "hw_model_name": "HELTEC_WIRELESS_TRACKER_V2",
+        "hw_model_source": "metadata",
+        "hw_vendor": "HELTEC_WIRELESS_TRACKER_V2",
+        "hw_vendor_value": 113,
+        "id": "heltec_wireless_tracker_v2",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 13,
+            "cs": 8,
+            "dio2_rf_switch": true,
+            "irq": 14,
+            "max_power": 22,
+            "miso": 11,
+            "mosi": 10,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 12,
+            "rxen": -1,
+            "sck": 9,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": true,
+          "vext_on_high": true,
+          "vext_pin": 3
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/heltec_wireless_tracker_v2"
+      },
+      "display_name": "Heltec Wireless Tracker V2",
+      "env": "heltec_wireless_tracker_v2",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "HELTEC_WIRELESS_TRACKER_V2",
+        "source": "metadata",
+        "value": 113
+      },
+      "id": "heltec_wireless_tracker_v2",
+      "index": 14,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.heltec_wireless_tracker_v2.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "heltec_wireless_tracker_v2",
+      "upstream_envs": [
+        "heltec-wireless-tracker-v2"
+      ],
+      "upstream_variant": "variants/esp32s3/heltec_wireless_tracker_v2",
+      "verification": "compile-tested"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_hydra.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 7,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 35,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 1.85,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "esp32doit-devkit-v1",
+        "display_name": "Hydra",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": 4,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 12,
+          "standby_pin": -1,
+          "tx": 15
+        },
+        "hw_model": 39,
+        "hw_model_name": "DIY_V1",
+        "hw_model_source": "metadata",
+        "hw_vendor": "DIY_V1",
+        "hw_vendor_value": 39,
+        "id": "hydra",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 32,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 33,
+            "max_power": 22,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": 14,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": 13,
+            "type": "sx1262"
+          },
+          {
+            "busy": 32,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 33,
+            "max_power": 22,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": 14,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": 13,
+            "type": "sx1268"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/diy/hydra"
+      },
+      "display_name": "Hydra",
+      "env": "hydra",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "DIY_V1",
+        "source": "metadata",
+        "value": 39
+      },
+      "id": "hydra",
+      "index": 15,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.hydra.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "esp32doit-devkit-v1",
+      "upstream_envs": [
+        "hydra"
+      ],
+      "upstream_variant": "variants/esp32/diy/hydra",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_m5stack_cardputer_adv.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 9,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 10,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 2.04,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "m5stack-stamps3",
+        "display_name": "m5stack-cardputer-adv",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 8,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 115200,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 15,
+          "standby_pin": -1,
+          "tx": 13
+        },
+        "hw_model": 112,
+        "hw_model_name": "M5STACK_CARDPUTER_ADV",
+        "hw_model_source": "architecture",
+        "hw_vendor": "M5STACK_CARDPUTER_ADV",
+        "hw_vendor_value": 112,
+        "id": "m5stack_cardputer_adv",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 6,
+            "cs": 5,
+            "dio2_rf_switch": true,
+            "irq": 4,
+            "max_power": 22,
+            "miso": 39,
+            "mosi": 14,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 3,
+            "rxen": -1,
+            "sck": 40,
+            "tcxo_optional": true,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/m5stack_cardputer_adv"
+      },
+      "display_name": "m5stack-cardputer-adv",
+      "env": "m5stack_cardputer_adv",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "M5STACK_CARDPUTER_ADV",
+        "source": "architecture",
+        "value": 112
+      },
+      "id": "m5stack_cardputer_adv",
+      "index": 16,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.m5stack_cardputer_adv.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "m5stack-stamps3",
+      "upstream_envs": [
+        "m5stack-cardputer-adv"
+      ],
+      "upstream_variant": "variants/esp32s3/m5stack_cardputer_adv",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_m5stack_core.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "m5stack-core-esp32",
+        "display_name": "M5 Stack",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 4,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 16,
+          "standby_pin": -1,
+          "tx": 17
+        },
+        "hw_model": 42,
+        "hw_model_name": "M5STACK",
+        "hw_model_source": "metadata",
+        "hw_vendor": "M5STACK",
+        "hw_vendor_value": 42,
+        "id": "m5stack_core",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 5,
+            "dio2_rf_switch": false,
+            "irq": 36,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 23,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 26,
+            "rxen": -1,
+            "sck": 18,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/m5stack_core"
+      },
+      "display_name": "M5 Stack",
+      "env": "m5stack_core",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "M5STACK",
+        "source": "metadata",
+        "value": 42
+      },
+      "id": "m5stack_core",
+      "index": 17,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.m5stack_core.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "m5stack-core-esp32",
+      "upstream_envs": [
+        "m5stack-core"
+      ],
+      "upstream_variant": "variants/esp32/m5stack_core",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [
+        "board_expander_or_gauge_hook"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "M5Stack Unit C6L",
+      "env": null,
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "M5STACK_C6L",
+        "source": "metadata",
+        "value": 111
+      },
+      "id": "m5stack_unitc6l",
+      "index": null,
+      "notes": [],
+      "sdkconfig_defaults": null,
+      "soc": "esp32c6",
+      "status": "catalog-only",
+      "upstream_board": "esp32-c6-devkitc-1",
+      "upstream_envs": [
+        "m5stack-unitc6l"
+      ],
+      "upstream_variant": "variants/esp32c6/m5stack_unitc6l",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_mesh_tab.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 3,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 4,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 1.6,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "mesh-tab",
+        "display_name": "mesh-tab-3-2-IPS-capacitive",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 18,
+          "standby_pin": -1,
+          "tx": 17
+        },
+        "hw_model": 86,
+        "hw_model_name": "MESH_TAB",
+        "hw_model_source": "architecture",
+        "hw_vendor": "MESH_TAB",
+        "hw_vendor_value": 86,
+        "id": "mesh_tab",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 40,
+            "cs": 39,
+            "dio2_rf_switch": true,
+            "irq": 15,
+            "max_power": 22,
+            "miso": 37,
+            "mosi": 35,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 14,
+            "rxen": 47,
+            "sck": 36,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/mesh-tab"
+      },
+      "display_name": "mesh-tab-3-2-IPS-capacitive",
+      "env": "mesh_tab",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "MESH_TAB",
+        "source": "architecture",
+        "value": 86
+      },
+      "id": "mesh_tab",
+      "index": 18,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.mesh_tab.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "mesh-tab",
+      "upstream_envs": [
+        "mesh-tab-3-2-IPS-capacitive",
+        "mesh-tab-3-2-IPS-resistive",
+        "mesh-tab-3-2-TN-resistive",
+        "mesh-tab-3-5-IPS-capacitive",
+        "mesh-tab-3-5-IPS-resistive",
+        "mesh-tab-3-5-TN-resistive",
+        "mesh-tab-4-0-IPS-capacitive"
+      ],
+      "upstream_variant": "variants/esp32s3/mesh-tab",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_meshtastic_diy_v1.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 7,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 35,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 1.85,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "esp32doit-devkit-v1",
+        "display_name": "DIY V1",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 12,
+          "standby_pin": -1,
+          "tx": 15
+        },
+        "hw_model": 39,
+        "hw_model_name": "DIY_V1",
+        "hw_model_source": "metadata",
+        "hw_vendor": "DIY_V1",
+        "hw_vendor_value": 39,
+        "id": "meshtastic_diy_v1",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 26,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": 14,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": 13,
+            "type": "rf95"
+          },
+          {
+            "busy": 32,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 33,
+            "max_power": 22,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": true,
+            "tcxo_tenths_v": 18,
+            "txen": 13,
+            "type": "sx1262"
+          },
+          {
+            "busy": 32,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 33,
+            "max_power": 22,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": true,
+            "tcxo_tenths_v": 18,
+            "txen": 13,
+            "type": "sx1268"
+          },
+          {
+            "busy": 32,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 33,
+            "max_power": 22,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": true,
+            "tcxo_tenths_v": 18,
+            "txen": 13,
+            "type": "llcc68"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/diy/v1"
+      },
+      "display_name": "DIY V1",
+      "env": "meshtastic_diy_v1",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "DIY_V1",
+        "source": "metadata",
+        "value": 39
+      },
+      "id": "meshtastic_diy_v1",
+      "index": 19,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.meshtastic_diy_v1.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "esp32doit-devkit-v1",
+      "upstream_envs": [
+        "meshtastic-diy-v1"
+      ],
+      "upstream_variant": "variants/esp32/diy/v1",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_nano_g1.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "ttgo-tbeam",
+        "display_name": "Nano G1",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 34,
+          "standby_pin": -1,
+          "tx": 12
+        },
+        "hw_model": 14,
+        "hw_model_name": "NANO_G1",
+        "hw_model_source": "metadata",
+        "hw_vendor": "NANO_G1",
+        "hw_vendor_value": 14,
+        "id": "nano_g1",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 26,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          },
+          {
+            "busy": 32,
+            "cs": 18,
+            "dio2_rf_switch": true,
+            "irq": 33,
+            "max_power": 22,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/nano-g1"
+      },
+      "display_name": "Nano G1",
+      "env": "nano_g1",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "NANO_G1",
+        "source": "metadata",
+        "value": 14
+      },
+      "id": "nano_g1",
+      "index": 20,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.nano_g1.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "ttgo-tbeam",
+      "upstream_envs": [
+        "nano-g1"
+      ],
+      "upstream_variant": "variants/esp32/nano-g1",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_nano_g1_explorer.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 7,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 35,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 2.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "ttgo-tbeam",
+        "display_name": "Nano G1 Explorer",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 34,
+          "standby_pin": -1,
+          "tx": 12
+        },
+        "hw_model": 17,
+        "hw_model_name": "NANO_G1_EXPLORER",
+        "hw_model_source": "metadata",
+        "hw_vendor": "NANO_G1_EXPLORER",
+        "hw_vendor_value": 17,
+        "id": "nano_g1_explorer",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 26,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          },
+          {
+            "busy": 32,
+            "cs": 18,
+            "dio2_rf_switch": true,
+            "irq": 33,
+            "max_power": 22,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/nano-g1-explorer"
+      },
+      "display_name": "Nano G1 Explorer",
+      "env": "nano_g1_explorer",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "NANO_G1_EXPLORER",
+        "source": "metadata",
+        "value": 17
+      },
+      "id": "nano_g1_explorer",
+      "index": 21,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.nano_g1_explorer.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "ttgo-tbeam",
+      "upstream_envs": [
+        "nano-g1-explorer"
+      ],
+      "upstream_variant": "variants/esp32/nano-g1-explorer",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_rak11200.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 36,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 2.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "wiscore_rak11200",
+        "display_name": "RAK WisBlock 11200",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 19,
+          "standby_pin": -1,
+          "tx": 21
+        },
+        "hw_model": 13,
+        "hw_model_name": "RAK11200",
+        "hw_model_source": "metadata",
+        "hw_vendor": "RAK11200",
+        "hw_vendor_value": 13,
+        "id": "rak11200",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 13,
+            "cs": 32,
+            "dio2_rf_switch": true,
+            "irq": 22,
+            "max_power": 22,
+            "miso": 35,
+            "mosi": 25,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 33,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": 26,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": 27,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/rak11200"
+      },
+      "display_name": "RAK WisBlock 11200",
+      "env": "rak11200",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "RAK11200",
+        "source": "metadata",
+        "value": 13
+      },
+      "id": "rak11200",
+      "index": 22,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.rak11200.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "wiscore_rak11200",
+      "upstream_envs": [
+        "rak11200"
+      ],
+      "upstream_variant": "variants/esp32/rak11200",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_rak3312.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 1,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 1.667,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "wiscore_rak3312",
+        "display_name": "RAK3312",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 44,
+          "standby_pin": -1,
+          "tx": 43
+        },
+        "hw_model": 106,
+        "hw_model_name": "RAK3312",
+        "hw_model_source": "metadata",
+        "hw_vendor": "RAK3312",
+        "hw_vendor_value": 106,
+        "id": "rak3312",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 48,
+            "cs": 7,
+            "dio2_rf_switch": true,
+            "irq": 47,
+            "max_power": 22,
+            "miso": 3,
+            "mosi": 6,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 8,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": 14,
+          "sx_power_en": 4,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/rak3312"
+      },
+      "display_name": "RAK3312",
+      "env": "rak3312",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "RAK3312",
+        "source": "metadata",
+        "value": 106
+      },
+      "id": "rak3312",
+      "index": 23,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.rak3312.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "wiscore_rak3312",
+      "upstream_envs": [
+        "rak3312"
+      ],
+      "upstream_variant": "variants/esp32s3/rak3312",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_rak_wismesh_tap_v2.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2490,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 1,
+          "has_custom_ocv": true,
+          "kind": "adc",
+          "multiplier": 1.667,
+          "ocv_mv": [
+            4160,
+            4020,
+            3940,
+            3870,
+            3810,
+            3760,
+            3740,
+            3720,
+            3680,
+            3620,
+            2990
+          ]
+        },
+        "blockers": [],
+        "board": "wiscore_rak3312",
+        "display_name": "RAK WisMesh Tap V2",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 44,
+          "standby_pin": -1,
+          "tx": 43
+        },
+        "hw_model": 116,
+        "hw_model_name": "WISMESH_TAP_V2",
+        "hw_model_source": "metadata",
+        "hw_vendor": "RAK3312",
+        "hw_vendor_value": 106,
+        "id": "rak_wismesh_tap_v2",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 48,
+            "cs": 7,
+            "dio2_rf_switch": true,
+            "irq": 47,
+            "max_power": 22,
+            "miso": 3,
+            "mosi": 6,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 8,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": 14,
+          "sx_power_en": 4,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/rak_wismesh_tap_v2"
+      },
+      "display_name": "RAK WisMesh Tap V2",
+      "env": "rak_wismesh_tap_v2",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "WISMESH_TAP_V2",
+        "source": "metadata",
+        "value": 116
+      },
+      "id": "rak_wismesh_tap_v2",
+      "index": 24,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.rak_wismesh_tap_v2.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "wiscore_rak3312",
+      "upstream_envs": [
+        "rak_wismesh_tap_v2",
+        "rak_wismesh_tap_v2-tft"
+      ],
+      "upstream_variant": "variants/esp32s3/rak_wismesh_tap_v2",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_seeed_sensecap_indicator.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "seeed-sensecap-indicator",
+        "display_name": "Seeed SenseCAP Indicator",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 8,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": true,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 20,
+          "standby_pin": -1,
+          "tx": 19
+        },
+        "hw_model": 70,
+        "hw_model_name": "SENSECAP_INDICATOR",
+        "hw_model_source": "metadata",
+        "hw_vendor": "SENSECAP_INDICATOR",
+        "hw_vendor_value": 70,
+        "id": "seeed_sensecap_indicator",
+        "notes": [
+          "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+        ],
+        "radios": [
+          {
+            "busy": 66,
+            "cs": 64,
+            "dio2_rf_switch": true,
+            "irq": 67,
+            "max_power": 22,
+            "miso": 47,
+            "mosi": 48,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 65,
+            "rxen": -1,
+            "sck": 41,
+            "tcxo_optional": true,
+            "tcxo_tenths_v": 24,
+            "txen": -1,
+            "type": "sx1262"
+          },
+          {
+            "busy": 66,
+            "cs": 64,
+            "dio2_rf_switch": true,
+            "irq": 67,
+            "max_power": 22,
+            "miso": 47,
+            "mosi": 48,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 65,
+            "rxen": -1,
+            "sck": 41,
+            "tcxo_optional": true,
+            "tcxo_tenths_v": 24,
+            "txen": -1,
+            "type": "sx1268"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/seeed-sensecap-indicator"
+      },
+      "display_name": "Seeed SenseCAP Indicator",
+      "env": "seeed_sensecap_indicator",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "SENSECAP_INDICATOR",
+        "source": "metadata",
+        "value": 70
+      },
+      "id": "seeed_sensecap_indicator",
+      "index": 25,
+      "notes": [
+        "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+      ],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.seeed_sensecap_indicator.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "seeed-sensecap-indicator",
+      "upstream_envs": [
+        "seeed-sensecap-indicator",
+        "seeed-sensecap-indicator-tft"
+      ],
+      "upstream_variant": "variants/esp32s3/seeed-sensecap-indicator",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_seeed_xiao_s3.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "seeed-xiao-s3",
+        "display_name": "Seeed Xiao ESP32-S3",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 8,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 44,
+          "standby_pin": 1,
+          "tx": 43
+        },
+        "hw_model": 81,
+        "hw_model_name": "SEEED_XIAO_S3",
+        "hw_model_source": "metadata",
+        "hw_vendor": "SEEED_XIAO_S3",
+        "hw_vendor_value": 81,
+        "id": "seeed_xiao_s3",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 40,
+            "cs": 41,
+            "dio2_rf_switch": true,
+            "irq": 39,
+            "max_power": 22,
+            "miso": 8,
+            "mosi": 9,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 42,
+            "rxen": 38,
+            "sck": 7,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/seeed_xiao_s3"
+      },
+      "display_name": "Seeed Xiao ESP32-S3",
+      "env": "seeed_xiao_s3",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "SEEED_XIAO_S3",
+        "source": "metadata",
+        "value": 81
+      },
+      "id": "seeed_xiao_s3",
+      "index": 26,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.seeed_xiao_s3.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "seeed-xiao-s3",
+      "upstream_envs": [
+        "seeed-xiao-s3"
+      ],
+      "upstream_variant": "variants/esp32s3/seeed_xiao_s3",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_station_g1.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 7800,
+          "adc_channel": 7,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 35,
+          "has_custom_ocv": true,
+          "kind": "adc",
+          "multiplier": 6.45,
+          "ocv_mv": [
+            12570,
+            12150,
+            11970,
+            11670,
+            11400,
+            11160,
+            10890,
+            10590,
+            10260,
+            9900,
+            9300
+          ]
+        },
+        "blockers": [],
+        "board": "ttgo-tbeam",
+        "display_name": "Station G1",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 34,
+          "standby_pin": -1,
+          "tx": 12
+        },
+        "hw_model": 25,
+        "hw_model_name": "STATION_G1",
+        "hw_model_source": "metadata",
+        "hw_vendor": "STATION_G1",
+        "hw_vendor_value": 25,
+        "id": "station_g1",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 26,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          },
+          {
+            "busy": 32,
+            "cs": 18,
+            "dio2_rf_switch": true,
+            "irq": 33,
+            "max_power": 16,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/station-g1"
+      },
+      "display_name": "Station G1",
+      "env": "station_g1",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "STATION_G1",
+        "source": "metadata",
+        "value": 25
+      },
+      "id": "station_g1",
+      "index": 27,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.station_g1.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "ttgo-tbeam",
+      "upstream_envs": [
+        "station-g1"
+      ],
+      "upstream_variant": "variants/esp32/station-g1",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_station_g2.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "station-g2",
+        "display_name": "Station G2",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 7,
+          "standby_pin": -1,
+          "tx": 15
+        },
+        "hw_model": 31,
+        "hw_model_name": "STATION_G2",
+        "hw_model_source": "metadata",
+        "hw_vendor": "STATION_G2",
+        "hw_vendor_value": 31,
+        "id": "station_g2",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 47,
+            "cs": 11,
+            "dio2_rf_switch": true,
+            "irq": 48,
+            "max_power": 19,
+            "miso": 14,
+            "mosi": 13,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 21,
+            "rxen": -1,
+            "sck": 12,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/station-g2"
+      },
+      "display_name": "Station G2",
+      "env": "station_g2",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "STATION_G2",
+        "source": "metadata",
+        "value": 31
+      },
+      "id": "station_g2",
+      "index": 28,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.station_g2.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "station-g2",
+      "upstream_envs": [
+        "station-g2"
+      ],
+      "upstream_variant": "variants/esp32s3/station-g2",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_station_g3.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "station-g3",
+        "display_name": "Station G3",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 7,
+          "standby_pin": -1,
+          "tx": 15
+        },
+        "hw_model": 134,
+        "hw_model_name": "STATION_G3",
+        "hw_model_source": "metadata",
+        "hw_vendor": "STATION_G3",
+        "hw_vendor_value": 134,
+        "id": "station_g3",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 47,
+            "cs": 11,
+            "dio2_rf_switch": true,
+            "irq": 48,
+            "max_power": 19,
+            "miso": 14,
+            "mosi": 13,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 21,
+            "rxen": -1,
+            "sck": 12,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/station-g3"
+      },
+      "display_name": "Station G3",
+      "env": "station_g3",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "STATION_G3",
+        "source": "metadata",
+        "value": 134
+      },
+      "id": "station_g3",
+      "index": 29,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.station_g3.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "station-g3",
+      "upstream_envs": [
+        "station-g3"
+      ],
+      "upstream_variant": "variants/esp32s3/station-g3",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [
+        "unsupported_power_has_bq27220",
+        "variant_cpp_hook"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "t5s3_epaper_inkhud",
+      "env": null,
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "PRIVATE_HW",
+        "source": "architecture",
+        "value": 255
+      },
+      "id": "t5s3_epaper_inkhud",
+      "index": null,
+      "notes": [],
+      "sdkconfig_defaults": null,
+      "soc": "esp32s3",
+      "status": "catalog-only",
+      "upstream_board": "t5-epaper-s3",
+      "upstream_envs": [
+        "t5s3_epaper_inkhud"
+      ],
+      "upstream_variant": "variants/esp32s3/t5s3_epaper",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [
+        "unsupported_power_has_bq27220",
+        "variant_cpp_hook"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "t5s3-epaper-v2",
+      "env": null,
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "PRIVATE_HW",
+        "source": "architecture",
+        "value": 255
+      },
+      "id": "t5s3_epaper_v2",
+      "index": null,
+      "notes": [],
+      "sdkconfig_defaults": null,
+      "soc": "esp32s3",
+      "status": "catalog-only",
+      "upstream_board": "t5-epaper-s3",
+      "upstream_envs": [
+        "t5s3-epaper-v2"
+      ],
+      "upstream_variant": "variants/esp32s3/t5s3_epaper",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_t_beam_1w.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 5500,
+          "adc_channel": 3,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 4,
+          "has_custom_ocv": true,
+          "kind": "adc",
+          "multiplier": 2.9333,
+          "ocv_mv": [
+            7950,
+            7850,
+            7750,
+            7580,
+            7440,
+            7310,
+            7150,
+            7005,
+            6860,
+            6685,
+            6000
+          ]
+        },
+        "blockers": [],
+        "board": "t-beam-1w",
+        "display_name": "LILYGO T-Beam 1W",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": 16,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 5,
+          "standby_pin": -1,
+          "tx": 6
+        },
+        "hw_model": 122,
+        "hw_model_name": "TBEAM_1_WATT",
+        "hw_model_source": "metadata",
+        "hw_vendor": "TBEAM_1_WATT",
+        "hw_vendor_value": 122,
+        "id": "t_beam_1w",
+        "notes": [
+          "GPS_WAKEUP_PIN treated as GPS enable active-high; hardware unverified"
+        ],
+        "radios": [
+          {
+            "busy": 38,
+            "cs": 15,
+            "dio2_rf_switch": true,
+            "irq": 1,
+            "max_power": 22,
+            "miso": 12,
+            "mosi": 11,
+            "pa_ramp": 5,
+            "rf95_rfo": false,
+            "rst": 3,
+            "rxen": 21,
+            "sck": 13,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": 40,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/t-beam-1w"
+      },
+      "display_name": "LILYGO T-Beam 1W",
+      "env": "t_beam_1w",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "TBEAM_1_WATT",
+        "source": "metadata",
+        "value": 122
+      },
+      "id": "t_beam_1w",
+      "index": 30,
+      "notes": [
+        "GPS_WAKEUP_PIN treated as GPS enable active-high; hardware unverified"
+      ],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.t_beam_1w.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "t-beam-1w",
+      "upstream_envs": [
+        "t-beam-1w"
+      ],
+      "upstream_variant": "variants/esp32s3/t-beam-1w",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [
+        "variant_cpp_hook"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "LILYGO T-Deck",
+      "env": null,
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "T_DECK",
+        "source": "metadata",
+        "value": 50
+      },
+      "id": "t_deck",
+      "index": null,
+      "notes": [
+        "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+      ],
+      "sdkconfig_defaults": null,
+      "soc": "esp32s3",
+      "status": "catalog-only",
+      "upstream_board": "t-deck",
+      "upstream_envs": [
+        "t-deck",
+        "t-deck-tft"
+      ],
+      "upstream_variant": "variants/esp32s3/t-deck",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [
+        "unsupported_power_has_bq27220",
+        "variant_cpp_hook"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "LILYGO T-Deck Pro",
+      "env": null,
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "T_DECK_PRO",
+        "source": "metadata",
+        "value": 102
+      },
+      "id": "t_deck_pro",
+      "index": null,
+      "notes": [],
+      "sdkconfig_defaults": null,
+      "soc": "esp32s3",
+      "status": "catalog-only",
+      "upstream_board": "t-deck-pro",
+      "upstream_envs": [
+        "t-deck-pro"
+      ],
+      "upstream_variant": "variants/esp32s3/t-deck-pro",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [
+        "unsupported_power_has_bq27220"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "LILYGO T-Deck Pro",
+      "env": null,
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "T_DECK_PRO",
+        "source": "metadata",
+        "value": 102
+      },
+      "id": "t_deck_pro_v1_1",
+      "index": null,
+      "notes": [],
+      "sdkconfig_defaults": null,
+      "soc": "esp32s3",
+      "status": "catalog-only",
+      "upstream_board": "t-deck-pro",
+      "upstream_envs": [
+        "t-deck-pro-v1_1"
+      ],
+      "upstream_variant": "variants/esp32s3/t-deck-pro-v1_1",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_t_energy_s3_e22.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 2,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 3,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 2.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "esp32-s3-devkitc-1",
+        "display_name": "t-energy-s3_e22",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 44,
+          "standby_pin": -1,
+          "tx": 43
+        },
+        "hw_model": 54,
+        "hw_model_name": "EBYTE_ESP32_S3",
+        "hw_model_source": "architecture",
+        "hw_vendor": "EBYTE_ESP32_S3",
+        "hw_vendor_value": 54,
+        "id": "t_energy_s3_e22",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 48,
+            "cs": 5,
+            "dio2_rf_switch": false,
+            "irq": 47,
+            "max_power": 22,
+            "miso": 4,
+            "mosi": 13,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 1,
+            "rxen": 12,
+            "sck": 6,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": 10,
+            "type": "sx1262"
+          },
+          {
+            "busy": 48,
+            "cs": 5,
+            "dio2_rf_switch": false,
+            "irq": 47,
+            "max_power": 22,
+            "miso": 4,
+            "mosi": 13,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 1,
+            "rxen": 12,
+            "sck": 6,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": 10,
+            "type": "sx1268"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/diy/t-energy-s3_e22"
+      },
+      "display_name": "t-energy-s3_e22",
+      "env": "t_energy_s3_e22",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "EBYTE_ESP32_S3",
+        "source": "architecture",
+        "value": 54
+      },
+      "id": "t_energy_s3_e22",
+      "index": 31,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.t_energy_s3_e22.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "esp32-s3-devkitc-1",
+      "upstream_envs": [
+        "t-energy-s3_e22"
+      ],
+      "upstream_variant": "variants/esp32s3/diy/t-energy-s3_e22",
+      "verification": "compile-tested"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_t_eth_elite.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 0,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 0.0,
+          "ctrl_active_high": false,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 0,
+          "has_custom_ocv": false,
+          "kind": "none",
+          "multiplier": 1.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "esp32s3box",
+        "display_name": "t-eth-elite",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 16,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 39,
+          "standby_pin": -1,
+          "tx": 42
+        },
+        "hw_model": 91,
+        "hw_model_name": "T_ETH_ELITE",
+        "hw_model_source": "architecture",
+        "hw_vendor": "T_ETH_ELITE",
+        "hw_vendor_value": 91,
+        "id": "t_eth_elite",
+        "notes": [
+          "ignores additional unsupported radio macros: sx1280,lr1121"
+        ],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 40,
+            "dio2_rf_switch": false,
+            "irq": 8,
+            "max_power": 20,
+            "miso": 9,
+            "mosi": 11,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 46,
+            "rxen": -1,
+            "sck": 10,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          },
+          {
+            "busy": 16,
+            "cs": 40,
+            "dio2_rf_switch": true,
+            "irq": 8,
+            "max_power": 22,
+            "miso": 9,
+            "mosi": 11,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 46,
+            "rxen": -1,
+            "sck": 10,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/t-eth-elite"
+      },
+      "display_name": "t-eth-elite",
+      "env": "t_eth_elite",
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "T_ETH_ELITE",
+        "source": "architecture",
+        "value": 91
+      },
+      "id": "t_eth_elite",
+      "index": 32,
+      "notes": [
+        "ignores additional unsupported radio macros: sx1280,lr1121"
+      ],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.t_eth_elite.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "esp32s3box",
+      "upstream_envs": [
+        "t-eth-elite"
+      ],
+      "upstream_variant": "variants/esp32s3/t-eth-elite",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [
+        "unsupported_power_has_axp2101",
+        "unsupported_power_has_pmu"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "LILYGO T-Watch S3",
+      "env": null,
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "T_WATCH_S3",
+        "source": "metadata",
+        "value": 51
+      },
+      "id": "t_watch_s3",
+      "index": null,
+      "notes": [
+        "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board"
+      ],
+      "sdkconfig_defaults": null,
+      "soc": "esp32s3",
+      "status": "catalog-only",
+      "upstream_board": "t-watch-s3",
+      "upstream_envs": [
+        "t-watch-s3"
+      ],
+      "upstream_variant": "variants/esp32s3/t-watch-s3",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [
+        "unsupported_power_has_axp192",
+        "unsupported_power_has_pmu"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "LILYGO T-Beam",
+      "env": null,
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "TBEAM",
+        "source": "metadata",
+        "value": 4
+      },
+      "id": "tbeam",
+      "index": null,
+      "notes": [],
+      "sdkconfig_defaults": null,
+      "soc": "esp32",
+      "status": "catalog-only",
+      "upstream_board": "ttgo-tbeam",
+      "upstream_envs": [
+        "tbeam"
+      ],
+      "upstream_variant": "variants/esp32/tbeam",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_tbeam0_7.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 7,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 35,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 2.0,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "ttgo-tbeam",
+        "display_name": "LILYGO T-Beam V0.7",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 12,
+          "standby_pin": -1,
+          "tx": 15
+        },
+        "hw_model": 6,
+        "hw_model_name": "TBEAM_V0P7",
+        "hw_model_source": "metadata",
+        "hw_vendor": "TBEAM_V0P7",
+        "hw_vendor_value": 6,
+        "id": "tbeam0_7",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 26,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/tbeam_v07"
+      },
+      "display_name": "LILYGO T-Beam V0.7",
+      "env": "tbeam0_7",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "TBEAM_V0P7",
+        "source": "metadata",
+        "value": 6
+      },
+      "id": "tbeam0_7",
+      "index": 33,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.tbeam0_7.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "ttgo-tbeam",
+      "upstream_envs": [
+        "tbeam0_7"
+      ],
+      "upstream_variant": "variants/esp32/tbeam_v07",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [
+        "unsupported_power_has_axp192",
+        "unsupported_power_has_pmu"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "LILYGO T-Beam",
+      "env": null,
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "TBEAM",
+        "source": "metadata",
+        "value": 4
+      },
+      "id": "tbeam_displayshield",
+      "index": null,
+      "notes": [],
+      "sdkconfig_defaults": null,
+      "soc": "esp32",
+      "status": "catalog-only",
+      "upstream_board": "ttgo-tbeam",
+      "upstream_envs": [
+        "tbeam-displayshield"
+      ],
+      "upstream_variant": "variants/esp32/tbeam",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [
+        "unsupported_power_has_axp2101",
+        "unsupported_power_has_pmu"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "LILYGO T-Beam Supreme",
+      "env": null,
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "LILYGO_TBEAM_S3_CORE",
+        "source": "metadata",
+        "value": 12
+      },
+      "id": "tbeam_s3_core",
+      "index": null,
+      "notes": [
+        "GPS_WAKEUP_PIN treated as GPS enable active-high; hardware unverified",
+        "ignores additional unsupported radio macros: lr1121"
+      ],
+      "sdkconfig_defaults": null,
+      "soc": "esp32s3",
+      "status": "catalog-only",
+      "upstream_board": "tbeam-s3-core",
+      "upstream_envs": [
+        "tbeam-s3-core"
+      ],
+      "upstream_variant": "variants/esp32s3/tbeam-s3-core",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [
+        "variant_cpp_hook"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "ThinkNode M5",
+      "env": null,
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "THINKNODE_M5",
+        "source": "metadata",
+        "value": 107
+      },
+      "id": "thinknode_m5",
+      "index": null,
+      "notes": [],
+      "sdkconfig_defaults": null,
+      "soc": "esp32s3",
+      "status": "catalog-only",
+      "upstream_board": "ESP32-S3-WROOM-1-N4",
+      "upstream_envs": [
+        "thinknode_m5"
+      ],
+      "upstream_variant": "variants/esp32s3/ELECROW-ThinkNode-M5",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [
+        "unsupported_power_has_bq27220",
+        "variant_cpp_hook"
+      ],
+      "board_json": null,
+      "descriptor": null,
+      "display_name": "LILYGO T-LoRa Pager",
+      "env": null,
+      "flash_mb": 16,
+      "hw_model": {
+        "name": "T_LORA_PAGER",
+        "source": "metadata",
+        "value": 103
+      },
+      "id": "tlora_pager",
+      "index": null,
+      "notes": [
+        "ignores additional unsupported radio macros: sx1280,lr1121"
+      ],
+      "sdkconfig_defaults": null,
+      "soc": "esp32s3",
+      "status": "catalog-only",
+      "upstream_board": "t-deck-pro",
+      "upstream_envs": [
+        "tlora-pager",
+        "tlora-pager-tft"
+      ],
+      "upstream_variant": "variants/esp32s3/tlora-pager",
+      "verification": "catalog-only"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_tlora_t3s3_epaper.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 1,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 2.11,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "tlora-t3s3-v1",
+        "display_name": "LILYGO T-LoRa T3-S3 E-Ink",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": true,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 44,
+          "standby_pin": -1,
+          "tx": 43
+        },
+        "hw_model": 16,
+        "hw_model_name": "TLORA_T3_S3",
+        "hw_model_source": "metadata",
+        "hw_vendor": "TLORA_T3_S3",
+        "hw_vendor_value": 16,
+        "id": "tlora_t3s3_epaper",
+        "notes": [
+          "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board",
+          "ignores additional unsupported radio macros: sx1280"
+        ],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 7,
+            "dio2_rf_switch": false,
+            "irq": 9,
+            "max_power": 20,
+            "miso": 3,
+            "mosi": 6,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 8,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          },
+          {
+            "busy": 34,
+            "cs": 7,
+            "dio2_rf_switch": true,
+            "irq": 33,
+            "max_power": 22,
+            "miso": 3,
+            "mosi": 6,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 8,
+            "rxen": 21,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": 10,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/tlora_t3s3_epaper"
+      },
+      "display_name": "LILYGO T-LoRa T3-S3 E-Ink",
+      "env": "tlora_t3s3_epaper",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "TLORA_T3_S3",
+        "source": "metadata",
+        "value": 16
+      },
+      "id": "tlora_t3s3_epaper",
+      "index": 34,
+      "notes": [
+        "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board",
+        "ignores additional unsupported radio macros: sx1280"
+      ],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.tlora_t3s3_epaper.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "tlora-t3s3-v1",
+      "upstream_envs": [
+        "tlora-t3s3-epaper"
+      ],
+      "upstream_variant": "variants/esp32s3/tlora_t3s3_epaper",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_tlora_t3s3_epaper_inkhud.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 1,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 2.11,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "tlora-t3s3-v1",
+        "display_name": "tlora-t3s3-epaper-inkhud",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": true,
+          "reset_assert_high": true,
+          "reset_pin": -1,
+          "rx": 44,
+          "standby_pin": -1,
+          "tx": 43
+        },
+        "hw_model": 16,
+        "hw_model_name": "TLORA_T3_S3",
+        "hw_model_source": "architecture",
+        "hw_vendor": "TLORA_T3_S3",
+        "hw_vendor_value": 16,
+        "id": "tlora_t3s3_epaper_inkhud",
+        "notes": [
+          "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board",
+          "ignores additional unsupported radio macros: sx1280"
+        ],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 7,
+            "dio2_rf_switch": false,
+            "irq": 9,
+            "max_power": 20,
+            "miso": 3,
+            "mosi": 6,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 8,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          },
+          {
+            "busy": 34,
+            "cs": 7,
+            "dio2_rf_switch": true,
+            "irq": 33,
+            "max_power": 22,
+            "miso": 3,
+            "mosi": 6,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 8,
+            "rxen": 21,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": 10,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/tlora_t3s3_epaper"
+      },
+      "display_name": "tlora-t3s3-epaper-inkhud",
+      "env": "tlora_t3s3_epaper_inkhud",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "TLORA_T3_S3",
+        "source": "architecture",
+        "value": 16
+      },
+      "id": "tlora_t3s3_epaper_inkhud",
+      "index": 35,
+      "notes": [
+        "GPS_DEFAULT_NOT_PRESENT: GPS module is optional on this board",
+        "ignores additional unsupported radio macros: sx1280"
+      ],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.tlora_t3s3_epaper_inkhud.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "tlora-t3s3-v1",
+      "upstream_envs": [
+        "tlora-t3s3-epaper-inkhud"
+      ],
+      "upstream_variant": "variants/esp32s3/tlora_t3s3_epaper",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_trackerd.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 7,
+          "adc_unit": 0,
+          "atten_db": 12.0,
+          "ctrl_active_high": true,
+          "ctrl_pin": -1,
+          "ctrl_pullup": false,
+          "gpio": 35,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 1.34,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "pico32",
+        "display_name": "trackerd",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "40M",
+        "flash_mb": 4,
+        "flash_mode": "dio",
+        "gnss": {
+          "baud": 9600,
+          "enable_active_high": true,
+          "enable_pin": 12,
+          "optional": false,
+          "reset_assert_high": true,
+          "reset_pin": 25,
+          "rx": 9,
+          "standby_pin": -1,
+          "tx": 10
+        },
+        "hw_model": 255,
+        "hw_model_name": "PRIVATE_HW",
+        "hw_model_source": "architecture",
+        "hw_vendor": "PRIVATE_HW",
+        "hw_vendor_value": 255,
+        "id": "trackerd",
+        "notes": [],
+        "radios": [
+          {
+            "busy": -1,
+            "cs": 18,
+            "dio2_rf_switch": false,
+            "irq": 26,
+            "max_power": 20,
+            "miso": 19,
+            "mosi": 27,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 23,
+            "rxen": -1,
+            "sck": 5,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 0,
+            "txen": -1,
+            "type": "rf95"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": false,
+          "vext_on_high": false,
+          "vext_pin": -1
+        },
+        "soc": "esp32",
+        "variant": "variants/esp32/trackerd"
+      },
+      "display_name": "trackerd",
+      "env": "trackerd",
+      "flash_mb": 4,
+      "hw_model": {
+        "name": "PRIVATE_HW",
+        "source": "architecture",
+        "value": 255
+      },
+      "id": "trackerd",
+      "index": 36,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.trackerd.defaults",
+      "soc": "esp32",
+      "status": "supported",
+      "upstream_board": "pico32",
+      "upstream_envs": [
+        "trackerd"
+      ],
+      "upstream_variant": "variants/esp32/trackerd",
+      "verification": "unverified"
+    },
+    {
+      "blockers": [],
+      "board_json": "boards/mst_tracksenger.json",
+      "descriptor": {
+        "battery": {
+          "absent_mv": 2600,
+          "adc_channel": 0,
+          "adc_unit": 0,
+          "atten_db": 2.5,
+          "ctrl_active_high": true,
+          "ctrl_pin": 2,
+          "ctrl_pullup": false,
+          "gpio": 1,
+          "has_custom_ocv": false,
+          "kind": "adc",
+          "multiplier": 4.9,
+          "ocv_mv": []
+        },
+        "blockers": [],
+        "board": "heltec_wireless_tracker",
+        "display_name": "TrackSenger (small TFT)",
+        "fem": {
+          "gc_csd": -1,
+          "gc_tx_en": -1,
+          "kct_csd": -1,
+          "kct_ctx": -1,
+          "kind": "none",
+          "pa_power": -1
+        },
+        "flash_freq": "80M",
+        "flash_mb": 8,
+        "flash_mode": "qio",
+        "gnss": {
+          "baud": 115200,
+          "enable_active_high": true,
+          "enable_pin": -1,
+          "optional": false,
+          "reset_assert_high": false,
+          "reset_pin": 35,
+          "rx": 33,
+          "standby_pin": -1,
+          "tx": 34
+        },
+        "hw_model": 48,
+        "hw_model_name": "HELTEC_WIRELESS_TRACKER",
+        "hw_model_source": "metadata",
+        "hw_vendor": "PRIVATE_HW",
+        "hw_vendor_value": 255,
+        "id": "tracksenger",
+        "notes": [],
+        "radios": [
+          {
+            "busy": 13,
+            "cs": 8,
+            "dio2_rf_switch": true,
+            "irq": 14,
+            "max_power": 22,
+            "miso": 11,
+            "mosi": 10,
+            "pa_ramp": 0,
+            "rf95_rfo": false,
+            "rst": 12,
+            "rxen": -1,
+            "sck": 9,
+            "tcxo_optional": false,
+            "tcxo_tenths_v": 18,
+            "txen": -1,
+            "type": "sx1262"
+          }
+        ],
+        "rails": {
+          "ant_sw": -1,
+          "lora_en": -1,
+          "pin_power_en": -1,
+          "sx_power_en": -1,
+          "vext_managed": true,
+          "vext_on_high": true,
+          "vext_pin": 3
+        },
+        "soc": "esp32s3",
+        "variant": "variants/esp32s3/tracksenger/internal"
+      },
+      "display_name": "TrackSenger (small TFT)",
+      "env": "tracksenger",
+      "flash_mb": 8,
+      "hw_model": {
+        "name": "HELTEC_WIRELESS_TRACKER",
+        "source": "metadata",
+        "value": 48
+      },
+      "id": "tracksenger",
+      "index": 37,
+      "notes": [],
+      "sdkconfig_defaults": "boards/meshtastic/sdkconfig.tracksenger.defaults",
+      "soc": "esp32s3",
+      "status": "supported",
+      "upstream_board": "heltec_wireless_tracker",
+      "upstream_envs": [
+        "tracksenger",
+        "tracksenger-lcd",
+        "tracksenger-oled"
+      ],
+      "upstream_variant": "variants/esp32s3/tracksenger/internal",
+      "verification": "unverified"
+    }
+  ],
+  "envs": {
+    "9m2ibr_aprs_lora_tracker": {
+      "blockers": [
+        "variant_cpp_hook"
+      ],
+      "board_id": "9m2ibr_aprs_lora_tracker",
+      "status": "catalog-only",
+      "variant": "variants/esp32/diy/9m2ibr_aprs_lora_tracker"
+    },
+    "EBYTE_ESP32-S3": {
+      "blockers": [],
+      "board_id": "ebyte_esp32_s3",
+      "status": "supported",
+      "variant": "variants/esp32s3/EBYTE_ESP32-S3"
+    },
+    "chatter2": {
+      "blockers": [],
+      "board_id": "chatter2",
+      "status": "supported",
+      "variant": "variants/esp32/chatter2"
+    },
+    "elecrow-adv-24-28-tft": {
+      "blockers": [],
+      "board_id": "elecrow_adv_24_28_tft",
+      "status": "supported",
+      "variant": "variants/esp32s3/elecrow_panel"
+    },
+    "elecrow-adv-35-tft": {
+      "blockers": [],
+      "board_id": "elecrow_adv_35_tft",
+      "status": "supported",
+      "variant": "variants/esp32s3/elecrow_panel"
+    },
+    "elecrow-adv1-43-50-70-tft": {
+      "blockers": [],
+      "board_id": "elecrow_adv1_43_50_70_tft",
+      "status": "supported",
+      "variant": "variants/esp32s3/elecrow_panel"
+    },
+    "esp32c3_super_mini": {
+      "blockers": [],
+      "board_id": "esp32c3_super_mini",
+      "status": "supported",
+      "variant": "variants/esp32c3/diy/esp32c3_super_mini"
+    },
+    "heltec-v1": {
+      "blockers": [],
+      "board_id": "heltec_v1",
+      "status": "supported",
+      "variant": "variants/esp32/heltec_v1"
+    },
+    "heltec-v2_0": {
+      "blockers": [],
+      "board_id": "heltec_v2_0",
+      "status": "supported",
+      "variant": "variants/esp32/heltec_v2"
+    },
+    "heltec-v2_1": {
+      "blockers": [],
+      "board_id": "heltec_v2_1",
+      "status": "supported",
+      "variant": "variants/esp32/heltec_v2.1"
+    },
+    "heltec-v4": {
+      "blockers": [],
+      "board_id": "heltec_v4",
+      "status": "supported",
+      "variant": "variants/esp32s3/heltec_v4"
+    },
+    "heltec-v4-r8-oled": {
+      "blockers": [],
+      "board_id": "heltec_v4_r8",
+      "status": "supported",
+      "variant": "variants/esp32s3/heltec_v4_r8"
+    },
+    "heltec-v4-r8-tft": {
+      "blockers": [],
+      "board_id": "heltec_v4_r8",
+      "status": "supported",
+      "variant": "variants/esp32s3/heltec_v4_r8"
+    },
+    "heltec-v4-tft": {
+      "blockers": [],
+      "board_id": "heltec_v4",
+      "status": "supported",
+      "variant": "variants/esp32s3/heltec_v4"
+    },
+    "heltec-wireless-tracker": {
+      "blockers": [],
+      "board_id": "heltec_wireless_tracker",
+      "status": "supported",
+      "variant": "variants/esp32s3/heltec_wireless_tracker"
+    },
+    "heltec-wireless-tracker-V1-0": {
+      "blockers": [],
+      "board_id": "heltec_wireless_tracker_v1_0",
+      "status": "supported",
+      "variant": "variants/esp32s3/heltec_wireless_tracker_V1_0"
+    },
+    "heltec-wireless-tracker-v2": {
+      "blockers": [],
+      "board_id": "heltec_wireless_tracker_v2",
+      "status": "supported",
+      "variant": "variants/esp32s3/heltec_wireless_tracker_v2"
+    },
+    "heltec_capsule_sensor_v3": {
+      "blockers": [],
+      "board_id": "heltec_capsule_sensor_v3",
+      "status": "supported",
+      "variant": "variants/esp32s3/heltec_capsule_sensor_v3"
+    },
+    "hydra": {
+      "blockers": [],
+      "board_id": "hydra",
+      "status": "supported",
+      "variant": "variants/esp32/diy/hydra"
+    },
+    "m5stack-cardputer-adv": {
+      "blockers": [],
+      "board_id": "m5stack_cardputer_adv",
+      "status": "supported",
+      "variant": "variants/esp32s3/m5stack_cardputer_adv"
+    },
+    "m5stack-core": {
+      "blockers": [],
+      "board_id": "m5stack_core",
+      "status": "supported",
+      "variant": "variants/esp32/m5stack_core"
+    },
+    "m5stack-unitc6l": {
+      "blockers": [
+        "board_expander_or_gauge_hook"
+      ],
+      "board_id": "m5stack_unitc6l",
+      "status": "catalog-only",
+      "variant": "variants/esp32c6/m5stack_unitc6l"
+    },
+    "mesh-tab-3-2-IPS-capacitive": {
+      "blockers": [],
+      "board_id": "mesh_tab",
+      "status": "supported",
+      "variant": "variants/esp32s3/mesh-tab"
+    },
+    "mesh-tab-3-2-IPS-resistive": {
+      "blockers": [],
+      "board_id": "mesh_tab",
+      "status": "supported",
+      "variant": "variants/esp32s3/mesh-tab"
+    },
+    "mesh-tab-3-2-TN-resistive": {
+      "blockers": [],
+      "board_id": "mesh_tab",
+      "status": "supported",
+      "variant": "variants/esp32s3/mesh-tab"
+    },
+    "mesh-tab-3-5-IPS-capacitive": {
+      "blockers": [],
+      "board_id": "mesh_tab",
+      "status": "supported",
+      "variant": "variants/esp32s3/mesh-tab"
+    },
+    "mesh-tab-3-5-IPS-resistive": {
+      "blockers": [],
+      "board_id": "mesh_tab",
+      "status": "supported",
+      "variant": "variants/esp32s3/mesh-tab"
+    },
+    "mesh-tab-3-5-TN-resistive": {
+      "blockers": [],
+      "board_id": "mesh_tab",
+      "status": "supported",
+      "variant": "variants/esp32s3/mesh-tab"
+    },
+    "mesh-tab-4-0-IPS-capacitive": {
+      "blockers": [],
+      "board_id": "mesh_tab",
+      "status": "supported",
+      "variant": "variants/esp32s3/mesh-tab"
+    },
+    "meshtastic-diy-v1": {
+      "blockers": [],
+      "board_id": "meshtastic_diy_v1",
+      "status": "supported",
+      "variant": "variants/esp32/diy/v1"
+    },
+    "nano-g1": {
+      "blockers": [],
+      "board_id": "nano_g1",
+      "status": "supported",
+      "variant": "variants/esp32/nano-g1"
+    },
+    "nano-g1-explorer": {
+      "blockers": [],
+      "board_id": "nano_g1_explorer",
+      "status": "supported",
+      "variant": "variants/esp32/nano-g1-explorer"
+    },
+    "rak11200": {
+      "blockers": [],
+      "board_id": "rak11200",
+      "status": "supported",
+      "variant": "variants/esp32/rak11200"
+    },
+    "rak3312": {
+      "blockers": [],
+      "board_id": "rak3312",
+      "status": "supported",
+      "variant": "variants/esp32s3/rak3312"
+    },
+    "rak_wismesh_tap_v2": {
+      "blockers": [],
+      "board_id": "rak_wismesh_tap_v2",
+      "status": "supported",
+      "variant": "variants/esp32s3/rak_wismesh_tap_v2"
+    },
+    "rak_wismesh_tap_v2-tft": {
+      "blockers": [],
+      "board_id": "rak_wismesh_tap_v2",
+      "status": "supported",
+      "variant": "variants/esp32s3/rak_wismesh_tap_v2"
+    },
+    "seeed-sensecap-indicator": {
+      "blockers": [],
+      "board_id": "seeed_sensecap_indicator",
+      "status": "supported",
+      "variant": "variants/esp32s3/seeed-sensecap-indicator"
+    },
+    "seeed-sensecap-indicator-tft": {
+      "blockers": [],
+      "board_id": "seeed_sensecap_indicator",
+      "status": "supported",
+      "variant": "variants/esp32s3/seeed-sensecap-indicator"
+    },
+    "seeed-xiao-s3": {
+      "blockers": [],
+      "board_id": "seeed_xiao_s3",
+      "status": "supported",
+      "variant": "variants/esp32s3/seeed_xiao_s3"
+    },
+    "station-g1": {
+      "blockers": [],
+      "board_id": "station_g1",
+      "status": "supported",
+      "variant": "variants/esp32/station-g1"
+    },
+    "station-g2": {
+      "blockers": [],
+      "board_id": "station_g2",
+      "status": "supported",
+      "variant": "variants/esp32s3/station-g2"
+    },
+    "station-g3": {
+      "blockers": [],
+      "board_id": "station_g3",
+      "status": "supported",
+      "variant": "variants/esp32s3/station-g3"
+    },
+    "t-beam-1w": {
+      "blockers": [],
+      "board_id": "t_beam_1w",
+      "status": "supported",
+      "variant": "variants/esp32s3/t-beam-1w"
+    },
+    "t-deck": {
+      "blockers": [
+        "variant_cpp_hook"
+      ],
+      "board_id": "t_deck",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/t-deck"
+    },
+    "t-deck-pro": {
+      "blockers": [
+        "unsupported_power_has_bq27220",
+        "variant_cpp_hook"
+      ],
+      "board_id": "t_deck_pro",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/t-deck-pro"
+    },
+    "t-deck-pro-v1_1": {
+      "blockers": [
+        "unsupported_power_has_bq27220"
+      ],
+      "board_id": "t_deck_pro_v1_1",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/t-deck-pro-v1_1"
+    },
+    "t-deck-tft": {
+      "blockers": [
+        "variant_cpp_hook"
+      ],
+      "board_id": "t_deck",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/t-deck"
+    },
+    "t-energy-s3_e22": {
+      "blockers": [],
+      "board_id": "t_energy_s3_e22",
+      "status": "supported",
+      "variant": "variants/esp32s3/diy/t-energy-s3_e22"
+    },
+    "t-eth-elite": {
+      "blockers": [],
+      "board_id": "t_eth_elite",
+      "status": "supported",
+      "variant": "variants/esp32s3/t-eth-elite"
+    },
+    "t-watch-s3": {
+      "blockers": [
+        "unsupported_power_has_axp2101",
+        "unsupported_power_has_pmu"
+      ],
+      "board_id": "t_watch_s3",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/t-watch-s3"
+    },
+    "t5s3-epaper-v2": {
+      "blockers": [
+        "unsupported_power_has_bq27220",
+        "variant_cpp_hook"
+      ],
+      "board_id": "t5s3_epaper_v2",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/t5s3_epaper"
+    },
+    "t5s3_epaper_inkhud": {
+      "blockers": [
+        "unsupported_power_has_bq27220",
+        "variant_cpp_hook"
+      ],
+      "board_id": "t5s3_epaper_inkhud",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/t5s3_epaper"
+    },
+    "tbeam": {
+      "blockers": [
+        "unsupported_power_has_axp192",
+        "unsupported_power_has_pmu"
+      ],
+      "board_id": "tbeam",
+      "status": "catalog-only",
+      "variant": "variants/esp32/tbeam"
+    },
+    "tbeam-displayshield": {
+      "blockers": [
+        "unsupported_power_has_axp192",
+        "unsupported_power_has_pmu"
+      ],
+      "board_id": "tbeam_displayshield",
+      "status": "catalog-only",
+      "variant": "variants/esp32/tbeam"
+    },
+    "tbeam-s3-core": {
+      "blockers": [
+        "unsupported_power_has_axp2101",
+        "unsupported_power_has_pmu"
+      ],
+      "board_id": "tbeam_s3_core",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/tbeam-s3-core"
+    },
+    "tbeam0_7": {
+      "blockers": [],
+      "board_id": "tbeam0_7",
+      "status": "supported",
+      "variant": "variants/esp32/tbeam_v07"
+    },
+    "thinknode_m5": {
+      "blockers": [
+        "variant_cpp_hook"
+      ],
+      "board_id": "thinknode_m5",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/ELECROW-ThinkNode-M5"
+    },
+    "tlora-pager": {
+      "blockers": [
+        "unsupported_power_has_bq27220",
+        "variant_cpp_hook"
+      ],
+      "board_id": "tlora_pager",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/tlora-pager"
+    },
+    "tlora-pager-tft": {
+      "blockers": [
+        "unsupported_power_has_bq27220",
+        "variant_cpp_hook"
+      ],
+      "board_id": "tlora_pager",
+      "status": "catalog-only",
+      "variant": "variants/esp32s3/tlora-pager"
+    },
+    "tlora-t3s3-epaper": {
+      "blockers": [],
+      "board_id": "tlora_t3s3_epaper",
+      "status": "supported",
+      "variant": "variants/esp32s3/tlora_t3s3_epaper"
+    },
+    "tlora-t3s3-epaper-inkhud": {
+      "blockers": [],
+      "board_id": "tlora_t3s3_epaper_inkhud",
+      "status": "supported",
+      "variant": "variants/esp32s3/tlora_t3s3_epaper"
+    },
+    "trackerd": {
+      "blockers": [],
+      "board_id": "trackerd",
+      "status": "supported",
+      "variant": "variants/esp32/trackerd"
+    },
+    "tracksenger": {
+      "blockers": [],
+      "board_id": "tracksenger",
+      "status": "supported",
+      "variant": "variants/esp32s3/tracksenger/internal"
+    },
+    "tracksenger-lcd": {
+      "blockers": [],
+      "board_id": "tracksenger",
+      "status": "supported",
+      "variant": "variants/esp32s3/tracksenger/lcd"
+    },
+    "tracksenger-oled": {
+      "blockers": [],
+      "board_id": "tracksenger",
+      "status": "supported",
+      "variant": "variants/esp32s3/tracksenger/oled"
+    }
+  },
+  "generator": {
+    "name": "meshtastic_sync",
+    "version": "1.0.0"
+  },
+  "schema": 1,
+  "summary": {
+    "canonical_boards": 51,
+    "catalog_only_boards": 13,
+    "supported_boards": 38,
+    "upstream_esp_gps_envs": 65
+  },
+  "upstream": {
+    "commit": "54e0d8d",
+    "commit_source": "tag_suffix_short_sha",
+    "license": "GPL-3.0 (upstream Meshtastic firmware); this repository is GPL-3.0",
+    "repository": "https://github.com/meshtastic/firmware",
+    "source_pinning": "Generated from a checked-out upstream tree and resolved pio config JSON; never fetched at build time.",
+    "tag": "v2.7.26.54e0d8d"
+  }
+}

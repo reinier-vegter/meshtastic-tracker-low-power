@@ -11,8 +11,10 @@ measurements remain unverified here and are listed below.
 
 | Check | Command | Result |
 |---|---|---|
-| Host unit tests | `bash test/host/test.sh` | PASS — 11 suites (2026-12-29): battery_math, battery_profile, fem_power, schedule, config, config_override, mesh_format, gnss_parse, mesh_frame, ota_window, mesh_payload |
-| Firmware build | `$HOME/.venvs/pioarduino/bin/pio run -e heltec_v4` | PASS (2026-12-29) — ESP-IDF 5.5.5, pioarduino 55.03.312; firmware.bin 668,809 bytes; total image 668,809 bytes; Flash 10.2 % (668,377 / 6,553,600); RAM 7.1 % (23,320 / 327,680 static); DIRAM 116,103 (33.97 %); IRAM 16,384 (100 %); RTC FAST 132 B, RTC SLOW 68 B; compiled local `components/ble_ota/src/nimble_ota.c` |
+| Host unit tests | `bash test/host/test.sh` | PASS — 14 suites (2026-12-29): battery_math, battery_profile, fem_power, schedule, config, config_override, mesh_format, gnss_parse, mesh_frame, ota_window, board, board_selection_config, meshtastic_sync, mesh_payload |
+| Firmware build | `$HOME/.venvs/pioarduino/bin/pio run -e heltec_v4` | PASS (2026-12-29) — ESP-IDF 5.5.5, pioarduino 55.03.312; firmware.bin 697,360 bytes; total image 697,233 bytes; Flash 10.6 % (696,801 / 6,553,600); RAM 6.8 % (22,432 / 327,680 static); DIRAM 115,215 (33.71 %); IRAM 16,384 (100 %); RTC FAST 132 B, RTC SLOW 68 B; compiled local `components/ble_ota/src/nimble_ota.c` |
+| Board catalog check | `python3 tools/meshtastic_sync/sync_boards.py --source /tmp/opencode/meshtastic_2726 --pio-json /tmp/opencode/meshtastic_2726_config.json --check` | PASS — deterministic catalog up to date: 65 upstream ESP GPS envs → 51 canonical boards (38 supported, 13 catalog-only) |
+| Generated board builds | `$HOME/.venvs/pioarduino/bin/pio run -e <board>` for `esp32c3_super_mini`, `heltec_v1`, `t_energy_s3_e22`, `heltec_wireless_tracker_v2`, `chatter2` | PASS (2026-12-29) — ESP32/RISC-V, 4/8/16 MB, RF95/SX1262/SX1268/LLCC68, FEM KCT8103L and non-FEM; firmware.bin 676,448–730,448 bytes (listed in board catalog section) |
 | Compiled config | `config/tracker_local.h` (gitignored local config, copied from `config/tracker_local.example.h`; host check reports `config_is_valid() == true` and a valid OTA passkey) | `config_load()` populates from compiled macros; no `CONFIG_TRACKER_*` in sdkconfig; `OTA_WITHOUT_SECURITY=y`, `NIMBLE=y`, `CONFIG_BT_NIMBLE_STATIC_PASSKEY=y`, `CONFIG_BT_NIMBLE_NVS_PERSIST` off, `CONFIG_BT_NIMBLE_SM_SC=y`, `FREERTOS_HZ=1000`, rollback enabled |
 | Static checks | grep | No `nvs_flash_erase()` in `src/`; no tracker config in NVS (`src/config.c` has no NVS calls); config/TX logs contain no PSK or OTA passkey; RadioLib and ble_ota are vendored with local patches (`components/RadioLib/PATCHES.md`, `components/ble_ota/PATCHES.md`); `src/idf_component.yml` has no `espressif/ble_ota` dependency |
 
@@ -223,9 +225,62 @@ in config, optional overrides instead of many raw values).
   auto-shutoff behavior, real AGM/gel percentages, 13.2/13.0 V heuristic, hibernate/recheck
   current and no-transmit behavior, HARD_OFF wake behavior.
 
+## Board catalog change (2026-12-29)
+
+User request: let the firmware borrow board variants from upstream Meshtastic (v2.7.26) so more
+ESP GPS boards are buildable, with a fully embedded checked-in import and a periodic embedded agent
+sync command (no build-time upstream fetch, no submodule).
+
+- Files changed/added: `tools/meshtastic_sync/sync_boards.py` and `AGENT_BRIEF.md`;
+  `boards/meshtastic/` generated `manifest.json`, `boards_generated.h`, `envs.ini`,
+  `partitions_{4,8,16}mb.csv`, `sdkconfig.<id>.defaults`, plus hand-edited `overrides.json`;
+  generated `boards/mst_*.json`; `src/board.c/.h`, `src/board_power.c/.h`; descriptor-driven
+  `src/radio.cpp`, `src/gnss.c/.h`, `src/config.c/.h`, `src/battery.c`,
+  `src/battery_profile.c/.h`, `src/main.c`, `src/CMakeLists.txt`, `platformio.ini`; tests
+  `test/host/test_board.c`, `test_board_index.c`, `test_board_custom.c`, `test_board_no_adc.c`,
+  `test_meshtastic_sync.py`, `test.sh`, `test_battery_profile.c`, `test_config.c`,
+  `test_mesh_payload.c`; docs `REQUIREMENTS.md`, `DESIGN.md`, `README.md`, `VERIFICATION.md`,
+  `AGENTS.md`, `config/tracker_local.example.h`, `.gitignore`.
+- Catalog extraction (local checkout of Meshtastic `v2.7.26.54e0d8d`, commit recorded from the tag
+  suffix `54e0d8d` because the checkout has no `.git`): 65 upstream ESP GPS envs canonicalize to 51
+  boards: 38 supported descriptors and 13 catalog-only with blockers (PMU AXP192/AXP2101, BQ27220
+  gauge, IO expanders, `variant.cpp` hooks, unresolved symbols). Heltec V4 remains index 0 with
+  `vext_managed=false`; canonical `heltec_v4` descriptor parity is host-tested.
+- Board selection: compile-time `TRACKER_BOARD_INDEX` passed by generated `boards/mst_*.json`
+  (`-DTRACKER_BOARD_INDEX=<n>` + `-DSDKCONFIG_DEFAULTS=...`); default 0 = Heltec V4. Battery
+  precedence tested: board descriptor wiring/custom OCV, explicit 12 V flooded/AGM-gel wiring,
+  user overrides last, no-ADC board requiring `"none"`.
+- Checks run (2026-12-29): `sync_boards.py --check` PASS; `bash test/host/test.sh` PASS (14
+  suites); builds PASS on current tree for `heltec_v4` (firmware.bin 697,360 bytes),
+  `heltec_wireless_tracker_v2` (697,360), `t_energy_s3_e22` (697,360),
+  `esp32c3_super_mini` (730,448), `chatter2` (676,544), and `heltec_v1` (676,448).
+  `compile-tested` tier recorded for those six boards in `overrides.json`/`manifest.json`; all
+  other supported boards remain `unverified`. No hardware tests run here.
+- Support tiers / blockers: manifest has `catalog-only`, `unverified`, `compile-tested`,
+  `bench-tested`, `low-power-verified`, `ota-verified`; no board advanced beyond
+  `compile-tested`. Generated descriptors carry unverified hardware behavior (radio/FEM pins,
+  rail polarities, GNSS reset/standby polarity, ADC calibration, reviewed custom OCV/absent heuristics,
+  e.g. absent floor derived as `(min OCV point - 500 mV) * cells`); Heltec V4 descriptor is the
+  only one protected by existing behavior parity tests and manual override. Upstream Meshtastic
+  board definitions are GPL-3.0 (provenance recorded in `manifest.json` and generated headers).
+- Approved revised plan blockers B1–B7 integrated: canonical dedupe only when hardware fields
+  match, fail-closed extraction to blockers instead of guessed pins, explicit support tiers,
+  fully embedded periodic-agent brief, Heltec V4 VEXT/parity preservation, 4 MB OTA partition
+  table for 4 MB boards, and generated descriptor sanity/invariants covered by tests.
+- Unverified hardware items added for generated boards: every board other than the Heltec V4
+  target's existing checks (which themselves remain hardware-unverified here): GNSS pin
+  polarity/standby/reset behavior, radio probing/TCXO retry on real RF modules, FEM detect/rail
+  sequencing, ADC attenuations/calibration, OCV curves and absent floors, deep-sleep rail holds
+  and currents, BLE/OTA on non-S3 targets. Periodic sync run not scheduled here (embedded brief
+  provided; requires the user's scheduler/agent setup).
+
 ## Known limitations / risks
 
 - Hardware-specific behaviors above are unverified because no board or serial port was available.
+- Generated board descriptors are extracted from Meshtastic 2.7.26 variant/platformio definitions
+  without hardware verification; pins, polarities, ADC calibration, OCV/absent heuristics, rail/FEM
+  sequencing and deep-sleep behavior may need correction on actual boards. Only Heltec V4 parity is
+  protected by tests and the reviewed `overrides.json` entry.
 - RadioLib is locally patched (two BUSY-timeout hunks); re-vendoring upstream requires reapplying
   `components/RadioLib/PATCHES.md`.
 - FEM GPIO46 pad hold is unsupported on ESP32-S3 (logged and skipped), so GC1109 CPS leakage/current

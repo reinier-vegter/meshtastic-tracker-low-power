@@ -1,0 +1,24 @@
+{
+  "build": {
+    "cmake_extra_args": "-DSDKCONFIG_DEFAULTS=boards/meshtastic/sdkconfig.heltec_v2_1.defaults -DTRACKER_BOARD_INDEX=10",
+    "core": "esp32",
+    "f_cpu": "240000000L",
+    "f_flash": "40000000L",
+    "flash_mode": "dio",
+    "mcu": "esp32",
+    "partitions": "boards/meshtastic/partitions_8mb.csv"
+  },
+  "frameworks": [
+    "arduino",
+    "espidf"
+  ],
+  "name": "Heltec V2.1 (heltec_v2_1)",
+  "upload": {
+    "flash_size": "8MB",
+    "maximum_ram_size": 327680,
+    "maximum_size": 8388608,
+    "speed": 460800
+  },
+  "url": "https://github.com/meshtastic/firmware",
+  "vendor": "Meshtastic"
+}

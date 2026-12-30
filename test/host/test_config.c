@@ -107,6 +107,7 @@ static int test_invalid_config(void)
     EXPECT_INVALID(bad.move_threshold_m = 0);
     EXPECT_INVALID(bad.nodeinfo_heartbeat_s = 0);
     EXPECT_INVALID(bad.battery_gpio = 49);
+    EXPECT_INVALID(bad.battery_adc_unit = 2);
     EXPECT_INVALID(bad.battery_adc_channel = 10);
     EXPECT_INVALID(bad.battery_ctrl_gpio = -2);
     EXPECT_INVALID(bad.battery_ctrl_gpio = 49);

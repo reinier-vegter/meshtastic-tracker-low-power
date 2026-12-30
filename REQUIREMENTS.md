@@ -1,19 +1,20 @@
 # Low-power Meshtastic GPS tracker firmware — Requirements
 
-Status: approved for implementation (2026-12-27); implementation design in `DESIGN.md`
-Target hardware: Heltec WiFi LoRa 32 V4 (ESP32-S3, SX1262 + FEM, 16 MB flash) with L76K GNSS
+Status: approved for implementation (2026-12-27); board catalog extension approved 2026-12-29; implementation design in `DESIGN.md`
+Target hardware: Heltec WiFi LoRa 32 V4 (ESP32-S3, SX1262 + FEM, 16 MB flash) with L76K GNSS by default; additional ESP32/ESP32-S3/C3/C6 GPS boards from the embedded Meshtastic catalog (`boards/meshtastic/`)
 Purpose: reliable GPS position pings at very low power on a Meshtastic channel, received by a Meshtastic 2.7.26 node and usable with Home Assistant as a device tracker.
 
 ## 1. Scope
 
-In scope: custom ESP-IDF firmware for the tracker that samples battery voltage, gets a GNSS fix, transmits Meshtastic-compatible encrypted position/telemetry packets, decides the next deep-sleep interval, and offers BLE OTA only after a cold boot.
+In scope: custom ESP-IDF firmware for the tracker that samples battery voltage, gets a GNSS fix, transmits Meshtastic-compatible encrypted position/telemetry packets, decides the next deep-sleep interval, and offers BLE OTA only after a cold boot; plus the embedded, generated board catalog and agent-driven sync tool that let the firmware build for other ESP GPS boards.
 
 Out of scope:
 - The 12 V → 5 V USB car charger / buck converter (always-on supply efficiency is not handled by this firmware).
 - The receiving node, its Meshtastic configuration, MQTT and Home Assistant.
 - Meshtastic/MeshCore firmware, mobile apps, or the Meshtastic phone/BLE API.
 - LoRa receive, relaying, acknowledgements, direct messages, node database, display, buttons (other than reset), signing/AEAD.
-- Hardware changes: the battery divider, its GPIO and the existing connections stay as they are.
+- Hardware changes: the Heltec V4 battery divider, its GPIO and the existing connections stay as they are.
+- Support for boards with PMU (AXP192/AXP2101), BQ27220 fuel gauge, IO expanders or `variant.cpp` hooks: those remain catalog-only until that hardware is implemented and reviewed.
 
 ## 2. Functional requirements
 
@@ -27,9 +28,9 @@ On every timer wake the firmware shall execute one bounded cycle and then enter 
 
 No other wakeups or background tasks are allowed. The only exception is the cold-boot BLE OTA window (FR-8).
 
-### FR-2 — GNSS (L76K)
-- Read NMEA from the L76K over UART at 9600 baud (GPS_RX 39 / GPS_TX 38).
-- Control the module with the existing pins: VGNSS enable GPIO34 (active low), standby/wake GPIO40, reset GPIO42. PPS GPIO41 is not used.
+### FR-2 — GNSS (L76K and board-described GNSS UART)
+- Read NMEA from the selected board descriptor's GNSS UART (Heltec V4 default board: 9600 baud, GPS_RX 39 / GPS_TX 38; other boards use the descriptor's RX/TX and baud rate).
+- Control the module with the descriptor's enable/standby/reset pins and polarities (Heltec V4: VGNSS enable GPIO34 active low, standby/wake GPIO40, reset GPIO42; PPS GPIO41 is not used). Pins absent on a board (`-1`) are skipped.
 - Default power strategy: keep the L76K in backup/standby between wakes so each wake gets a hot fix (~2 s instead of ~30 s cold). The strategy must be switchable to full power-down if measurements show that backup current exceeds the budget.
 - Fix timeout: 60 s (90 s after a cold start / first fix). Do not transmit invalid or zero coordinates; a fix is accepted only when the GNSS reports a valid fix.
 - On a failed fix: skip the position packet, still send battery telemetry, and continue with the normal sleep decision.
@@ -43,14 +44,22 @@ No other wakeups or background tasks are allowed. The only exception is the cold
 
 ### FR-4 — Telemetry and identity
 - Every normal wake with a present battery and a valid measurement, transmit `TELEMETRY_APP` (portnum 67) `DeviceMetrics` with battery voltage (V) and battery level (0–100 %), derived from the battery measurement (FR-5). Skip telemetry when battery sensing is `"none"`, the battery is absent or the measurement fails.
-- Transmit `NODEINFO_APP` (portnum 4) on cold boot and at a configurable heartbeat (default 24 h), with the configured node number, long name, short name and hardware model (HELTEC_V4 = 110).
+- Transmit `NODEINFO_APP` (portnum 4) on cold boot and at a configurable heartbeat (default 24 h), with the configured node number, long name, short name and the selected board descriptor's hardware model (Heltec V4 = `HELTEC_V4` 110).
 - Use a stable Meshtastic node number and long name so the Home Assistant device-tracker entity can be updated.
 
 ### FR-5 — Battery measurement and charging detection
 - Battery support is selected by one flavour string in `config/tracker_local.h`:
   `TRACKER_BATTERY_TYPE` = `"none"`, `"liion_usb"`, `"liion_solar"`, `"lead_acid_12v"` or
-  `"agm_gel_12v"`. Each flavour bundles sensing pins, ADC calibration, OCV curve, charging
+  `"agm_gel_12v"`. Each flavour bundles chemistry, ADC calibration, OCV curve, charging
   detection and low-battery policy; advanced overrides can replace individual values.
+- Battery wiring precedence: (1) the selected board descriptor supplies sensing pins, ADC
+  unit/channel, control pin/polarity/pull-up, attenuation and multiplier; (2) the flavour supplies
+  chemistry/policy and, when the board provides a reviewed custom pack OCV, that OCV and absent
+  floor replace the profile's chemistry defaults; (3) the explicit-wiring 12 V flooded/AGM-gel
+  profiles keep their own external-divider wiring (GPIO6 / ADC1_CH5) regardless of board descriptor;
+  (4) user advanced overrides apply last. A board descriptor without a battery ADC requires
+  `TRACKER_BATTERY_TYPE "none"`; any battery flavour otherwise invalidates ordinary config with a
+  specific board error.
 - Measurement uses `esp_adc` oneshot with curve-fitting calibration, 15 averaged samples and the
   configured multiplier. Output is battery voltage (mV) and OCV percentage via full segment
   interpolation then one truncation (Meshtastic 2.7.26 behavior).
@@ -85,8 +94,10 @@ No other wakeups or background tasks are allowed. The only exception is the cold
   low-battery protection, clear latch/count, and run normal timer cycles (no stay-awake loop).
   This handles USB-powered boards with no battery without false low-battery sleep; voltage alone
   cannot distinguish no battery from severe over-discharge.
-- Advanced overrides (normally unset): ADC multiplier, GPIO/channel/control/attenuation, custom
-  OCV table/points, charging enter/exit, absent floor, recheck interval, confirm count/delay.
+- Advanced overrides (normally unset): ADC multiplier, GPIO/unit/channel/control/attenuation,
+  control pull-up mode, custom OCV table/points, charging enter/exit, absent floor, recheck
+  interval, confirm count/delay. Heltec V4 defaults remain exactly as specified above
+  (`liion_usb`: GPIO37 control active high; 12 V profiles keep their explicit divider).
 
 ### FR-6 — Wake interval
 After a normal cycle, the next deep-sleep interval is:
@@ -145,12 +156,21 @@ After a normal cycle, the next deep-sleep interval is:
 - OTA component: `espressif/ble_ota` 0.1.18 vendored in `components/ble_ota` with local authenticated-pairing patches (`components/ble_ota/PATCHES.md`); fallback `espressif/esp_ota_service` if needed; no custom phone app.
 
 ### FR-10 — Configuration
-- All tracker settings live in files under `config/` in the project and are compiled into the firmware image (no menuconfig, no NVS-stored tracker configuration): channel name and PSK, LoRa region label and modem settings/frequency, hop limit, TX power, node number, long/short name, wake intervals, movement threshold, battery flavour (`TRACKER_BATTERY_TYPE`: none/Li-ion USB/Li-ion solar/lead-acid/AGM-gel) with optional low-battery percentage and hard-off toggle plus advanced overrides, OTA window, progress timeout and OTA passkey, GNSS timeout and GNSS power strategy.
+- All tracker settings live in files under `config/` in the project and are compiled into the firmware image (no menuconfig, no NVS-stored tracker configuration): channel name and PSK, LoRa region label and modem settings/frequency, hop limit, TX power, node number, long/short name, wake intervals, movement threshold, battery flavour (`TRACKER_BATTERY_TYPE`: none/Li-ion USB/Li-ion solar/lead-acid/AGM-gel) with optional low-battery percentage and hard-off toggle plus advanced overrides, OTA window, progress timeout and OTA passkey, GNSS timeout and GNSS power strategy. Board selection is build-time via PlatformIO environment / `TRACKER_BOARD_INDEX` (default 0 = Heltec V4), not a config macro.
 - Defaults: those in section 5. `config/tracker_local.h` (gitignored; copied from `config/tracker_local.example.h`) holds all settings including channel name and PSK (hex or Meshtastic base64); it is compiled into the firmware and never logged or committed.
 - Reconfiguring: edit the config file(s), rebuild, and flash or OTA the new image. No NVS erase or reset sequence is required.
 - The `nvs` partition (0x9000, 0x5000) remains reserved for ESP-IDF/BLE internal data; it is not used for tracker settings.
 - If no valid ordinary configuration exists (missing/invalid channel, PSK or node identity, or failed validation) but the OTA passkey is valid, the node shall not transmit; the authenticated BLE OTA window is still active on a cold boot.
 - The OTA passkey is validated separately from ordinary configuration. If the OTA passkey is invalid, BLE OTA is not started; if ordinary configuration is also invalid, the node neither transmits nor offers OTA (USB recovery). A valid ordinary configuration with an invalid OTA passkey still runs normally without BLE OTA.
+
+### FR-11 — Board catalog and upstream sync
+- Borrow Meshtastic upstream ESP GPS board descriptions as a fully embedded, checked-in generated catalog under `boards/meshtastic/` with generated board JSONs `boards/mst_<id>.json`. No upstream fetch or git submodule at build time.
+- Only ESP boards with GPS capability are imported. Extract board definitions from a pinned upstream tag/commit using a local checkout and its resolved PlatformIO config; generation must be deterministic and fail closed on unresolved pins/symbols (no guessed values).
+- Canonicalize display-only/tft-only env aliases into one board; hardware fields of merged envs must match or generation fails. Keep Heltec V4 at board index 0 and preserve its existing pin/power behavior (VEXT unmanaged).
+- Mark explicit support tiers in the generated manifest: `catalog-only` (blocked, no descriptor), then `unverified`, `compile-tested`, `bench-tested`, `low-power-verified`, `ota-verified` for generated descriptors. Only boards for which hardware verification was actually performed may advance beyond `compile-tested`.
+- Blocks for unsupported hardware: PMU (AXP192/AXP2101), BQ27220 gauge, IO expanders and non-trivial `variant.cpp` hooks remain catalog-only with recorded blockers.
+- Embedded periodic-agent brief (`tools/meshtastic_sync/AGENT_BRIEF.md`) describes how to sync, review, test and report against a new upstream checkout. `--check` must verify the on-disk catalog matches deterministic regeneration.
+- Generated descriptor coverage: radios SX1262/SX1268/LLCC68/RF95, FEM none/GC1109/KCT8103L/both, GNSS enable/reset/standby pins and polarities, rails (VEXT, power enables, antenna switch, LORA_EN), and battery ADC wiring. Boards whose radio/FEM/GNSS/battery cannot be represented are blocked rather than approximated.
 
 ## 3. Non-functional requirements
 
@@ -184,14 +204,15 @@ After a normal cycle, the next deep-sleep interval is:
 - No public MQTT or other network exposure from the tracker.
 
 ### NFR-6 — Maintainability and testability
-- Single small codebase with clear modules: config, battery, GNSS, LoRa/Meshtastic encoder, scheduler, OTA, power management.
+- Single small codebase with clear modules: config, board catalog, battery, GNSS, LoRa/Meshtastic encoder, scheduler, OTA, power management.
 - The Meshtastic packet encoder/encryption is host-testable against known vectors and verified on air with a Meshtastic 2.7.26 receiver.
+- Board catalog invariants, board selection/config precedence and the sync extraction tool's fail-closed/canonicalization behavior are covered by host tests.
 - All tunables from FR-10 are in one configuration structure, defaults in one place.
 - Release builds carry a semver app version.
 
 ## 4. Hardware interface and fixed values
 
-From the Meshtastic `heltec_v4` variant and `diy/heltec_v4_12v/variant.h` (unchanged):
+Heltec V4 default (board index 0) from the Meshtastic `heltec_v4` variant and `diy/heltec_v4_12v/variant.h` (unchanged). Other supported boards use the generated descriptor in `boards/meshtastic/boards_generated.h` / `manifest.json` (provenance recorded there; hardware unverified unless marked otherwise):
 
 | Function | Value |
 |---|---|
@@ -211,6 +232,7 @@ The OLED is not used in normal operation. The RF FEM power and mode pins must be
 
 | Parameter | Default |
 |---|---|
+| Board | Heltec WiFi LoRa 32 V4 (`TRACKER_BOARD_INDEX` 0 / `pio run -e heltec_v4`); generated envs in `boards/meshtastic/envs.ini` |
 | Default wake interval | 900 s |
 | Fast wake interval | 300 s |
 | Movement threshold | 100 m |
@@ -230,7 +252,7 @@ The OLED is not used in normal operation. The RF FEM power and mode pins must be
 | Telemetry | DeviceMetrics every wake |
 | LoRa parameters | must match the receiving node (region, preset, frequency, bandwidth, spreading factor, coding rate, sync word, preamble) |
 | Channel | name + PSK of the existing private channel |
-| Node identity | configured node number, long name, short name; hw_model HELTEC_V4 = 110 |
+| Node identity | configured node number, long name, short name; hw_model from selected board descriptor (Heltec V4 `HELTEC_V4` = 110) |
 | Config source | `config/tracker_local.h` (gitignored, compiled in; template `config/tracker_local.example.h`); reconfigure by editing, rebuilding and flashing/OTA |
 | NVS partition | kept for ESP-IDF/BLE internal data only; never erased by firmware; no tracker settings stored there |
 
@@ -259,3 +281,4 @@ Broadcast packet on the private channel, all multi-byte fields little-endian:
 - OTA: official ESP BLE OTA Android app prompts for the 6-digit PIN via Android's system pairing dialog and flashes a new `.bin` inside the cold-boot window; wrong/cancelled PIN and unauthenticated characteristic/CCCD access are rejected; reconnect prompts again; no PIN appears in logs; disconnect mid-transfer aborts within the progress timeout, keeps the previous image bootable, stops BLE and reaches deep sleep; failed image rolls back; the new image runs with its compiled-in configuration and NVS is untouched; timer wake confirms BLE stays off.
 - No valid configuration: with a valid OTA passkey the node never transmits but a cold boot still offers authenticated BLE OTA; with an invalid OTA passkey BLE is not initialized (normal tracking still runs if ordinary config is valid; otherwise USB recovery is required); a timer wake reaches deep sleep.
 - Soak: several days on battery, verifying cadence (900 s default, 300 s while charging or moving) and no unexpected wakeups.
+- Board catalog: `sync_boards.py --check` reports the catalog up to date and deterministic; host tests cover canonical `heltec_v4` parity (including VEXT unmanaged), catalog invariants (soc/flash/radio/FEM/GNSS/battery), board selection by `TRACKER_BOARD_INDEX`, battery precedence (board wiring, custom OCV, explicit 12 V wiring, user overrides), no-ADC board rejection, and the sync tool's synthetic fail-closed/canonicalization fixtures. Build a representative sample of generated envs (4 MB and 16 MB, Xtensa and RISC-V, radio variants, FEM and non-FEM) and record only actually built envs as `compile-tested`; all other board hardware remains unverified.
