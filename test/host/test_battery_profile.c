@@ -24,6 +24,7 @@ static int test_common(void)
     CHECK(!p.enabled);
     CHECK(!p.explicit_wiring);
     CHECK(p.low_batt_recheck_s == 3600);
+    CHECK(p.low_batt_recovery_delta_pct == 5);
     CHECK(p.low_batt_confirm_count == 3);
     CHECK(p.low_batt_confirm_delay_s == 60);
 
@@ -73,8 +74,8 @@ static int test_liion(void)
     uint16_t cutoff = 0;
     uint16_t recovery = 0;
     CHECK(battery_ocv_mv_for_pct(usb.low_batt_pct, usb.ocv_mv, usb.ocv_points, &cutoff));
-    CHECK(battery_ocv_mv_for_pct((uint8_t)(usb.low_batt_pct + 5), usb.ocv_mv,
-                                 usb.ocv_points, &recovery));
+    CHECK(battery_ocv_mv_for_pct((uint8_t)(usb.low_batt_pct + usb.low_batt_recovery_delta_pct),
+                                 usb.ocv_mv, usb.ocv_points, &recovery));
     CHECK(cutoff == 3100);
     CHECK(recovery == 3200);
     return 0;
@@ -98,13 +99,15 @@ static int test_lead_acid(void)
     CHECK(memcmp(p.ocv_mv, flooded, sizeof(flooded)) == 0);
     CHECK(p.charging_enter_mv == 13200 && p.charging_exit_mv == 13000);
     CHECK(p.absent_mv == 6000);
-    CHECK(p.low_batt_pct == 25);
+    CHECK(p.low_batt_pct == 10);
+    CHECK(p.low_batt_recovery_delta_pct == 10);
     uint16_t cutoff = 0;
     uint16_t recovery = 0;
     CHECK(battery_ocv_mv_for_pct(p.low_batt_pct, p.ocv_mv, p.ocv_points, &cutoff));
-    CHECK(battery_ocv_mv_for_pct((uint8_t)(p.low_batt_pct + 5), p.ocv_mv, p.ocv_points, &recovery));
-    CHECK(cutoff == 12060);
-    CHECK(recovery == 12100);
+    CHECK(battery_ocv_mv_for_pct((uint8_t)(p.low_batt_pct + p.low_batt_recovery_delta_pct),
+                                 p.ocv_mv, p.ocv_points, &recovery));
+    CHECK(cutoff == 11960);
+    CHECK(recovery == 12020);
 
     CHECK(battery_profile_load("agm_gel_12v", &p));
     CHECK(p.gpio == 6 && p.adc_channel == 5 && p.ctrl_gpio == -1);
@@ -112,11 +115,13 @@ static int test_lead_acid(void)
     CHECK(memcmp(p.ocv_mv, agm, sizeof(agm)) == 0);
     CHECK(p.charging_enter_mv == 13200 && p.charging_exit_mv == 13000);
     CHECK(p.absent_mv == 6000);
-    CHECK(p.low_batt_pct == 25);
+    CHECK(p.low_batt_pct == 10);
+    CHECK(p.low_batt_recovery_delta_pct == 10);
     CHECK(battery_ocv_mv_for_pct(p.low_batt_pct, p.ocv_mv, p.ocv_points, &cutoff));
-    CHECK(battery_ocv_mv_for_pct((uint8_t)(p.low_batt_pct + 5), p.ocv_mv, p.ocv_points, &recovery));
-    CHECK(cutoff == 12010);
-    CHECK(recovery == 12060);
+    CHECK(battery_ocv_mv_for_pct((uint8_t)(p.low_batt_pct + p.low_batt_recovery_delta_pct),
+                                 p.ocv_mv, p.ocv_points, &recovery));
+    CHECK(cutoff == 11880);
+    CHECK(recovery == 11960);
     return 0;
 }
 

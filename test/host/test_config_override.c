@@ -31,9 +31,9 @@ int main(void)
     /* Custom OCV overrides the profile table and drives the thresholds. */
     CHECK(cfg.ocv_points == 2);
     CHECK(cfg.ocv_mv[0] == 13000 && cfg.ocv_mv[1] == 11000);
-    CHECK(cfg.battery_low_batt_pct == 25);
-    CHECK(cfg.low_batt_mv == 11500);
-    CHECK(cfg.low_batt_recovery_mv == 11600);
+    CHECK(cfg.battery_low_batt_pct == 10);
+    CHECK(cfg.low_batt_mv == 11200);
+    CHECK(cfg.low_batt_recovery_mv == 11400);
 
     CHECK(cfg.battery_charging_detect);
     CHECK(cfg.charging_enter_mv == 12000);

@@ -22,6 +22,7 @@ typedef struct {
     uint16_t charging_exit_mv;
     uint16_t absent_mv;
     uint8_t low_batt_pct;
+    uint8_t low_batt_recovery_delta_pct;
     bool low_batt_hard_off;
     uint32_t low_batt_recheck_s;
     uint8_t low_batt_confirm_count;

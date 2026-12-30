@@ -75,12 +75,12 @@ int main(void)
     uint16_t mv = 0;
     CHECK(battery_ocv_mv_for_pct(100, ocv12v, 11, &mv) && mv == 12650);
     CHECK(battery_ocv_mv_for_pct(0, ocv12v, 11, &mv) && mv == 11890);
-    CHECK(battery_ocv_mv_for_pct(25, ocv12v, 11, &mv) && mv == 12060);
-    CHECK(battery_ocv_mv_for_pct(30, ocv12v, 11, &mv) && mv == 12100);
+    CHECK(battery_ocv_mv_for_pct(10, ocv12v, 11, &mv) && mv == 11960);
+    CHECK(battery_ocv_mv_for_pct(20, ocv12v, 11, &mv) && mv == 12020);
     CHECK(battery_ocv_mv_for_pct(5, ocv_lipo, 11, &mv) && mv == 3200);
     CHECK(battery_ocv_mv_for_pct(0, ocv_lipo, 11, &mv) && mv == 3100);
-    CHECK(battery_ocv_mv_for_pct(25, ocv_agm, 11, &mv) && mv == 12010);
-    CHECK(battery_ocv_mv_for_pct(30, ocv_agm, 11, &mv) && mv == 12060);
+    CHECK(battery_ocv_mv_for_pct(10, ocv_agm, 11, &mv) && mv == 11880);
+    CHECK(battery_ocv_mv_for_pct(20, ocv_agm, 11, &mv) && mv == 11960);
 
     /* Two-point custom table. */
     static const uint16_t ocv_two[2] = {4000, 3000};

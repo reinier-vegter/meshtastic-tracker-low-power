@@ -77,8 +77,8 @@ Pick **one** battery option in `config/tracker_local.h`:
 | `"none"` | USB 5 V adapter, USB power bank, bench supply | No sensing | — | — |
 | `"liion_usb"` | 1S Li-ion/LiPo on the Heltec JST connector, charged via USB-C | Heltec on-board divider (GPIO1) | 0 % (3.10 V) | 5 % (3.20 V) |
 | `"liion_solar"` | Same 1S Li-ion battery, charged by a 5 V-class panel on the V4 solar input | Heltec on-board divider (GPIO1) | 0 % (3.10 V) | 5 % (3.20 V) |
-| `"lead_acid_12v"` | 12 V flooded/wet-cell battery on the external divider | Divider on GPIO6 | 25 % (12.06 V) | 30 % (12.10 V) |
-| `"agm_gel_12v"` | 12 V AGM or gel battery on the external divider | Divider on GPIO6 | 25 % (12.01 V) | 30 % (12.06 V) |
+| `"lead_acid_12v"` | 12 V flooded/wet-cell battery on the external divider | Divider on GPIO6 | 10 % (11.96 V) | 20 % (12.02 V) |
+| `"agm_gel_12v"` | 12 V AGM or gel battery on the external divider | Divider on GPIO6 | 10 % (11.88 V) | 20 % (11.96 V) |
 
 Each option also sets the chemistry, OCV curve and protection policy. On the default Heltec V4
 these table rows match the board hardware (Li-ion GPIO1/ADC1_CH0 with GPIO37 control; 12 V
@@ -100,9 +100,9 @@ advanced overrides (see `config/tracker_local.example.h` and `docs/hardware/12v-
   above, normal tracking resumes automatically. This is a recoverable sleep, not a power cut.
 - **Hard-off option**: uncomment `#define TRACKER_BATTERY_HARD_OFF 1` to make confirmed low battery
   enter permanent deep sleep until a hardware reset or power cycle instead of hourly rechecks.
-- **Custom cutoff**: uncomment `#define TRACKER_BATTERY_LOW_BATT_PCT 25` (0–95; profile default is
-  25 for lead-acid/AGM/gel and 0 for Li-ion) to change the low-battery threshold; recovery is
-  always 5 percentage points above it.
+- **Custom cutoff**: uncomment `#define TRACKER_BATTERY_LOW_BATT_PCT 10` (0–95; profile default is
+  10 for lead-acid/AGM/gel and 0 for Li-ion) to change the low-battery threshold; recovery is
+  10 percentage points above it for lead-acid/AGM/gel and 5 for Li-ion.
 - **Charging detection**: 12 V flooded/AGM/gel profiles detect charging by voltage (> 13.2 V,
   release < 13.0 V), which works with an alternator or charger. 1S Li-ion profiles leave charging
   detection off by default because a Li-ion charger clamps at 4.2 V, the same as a full resting
@@ -148,8 +148,8 @@ The 12 V battery is measured with a passive 16.1:1 divider feeding GPIO6 (ADC1_C
 Battery+ → F1 → R1a + R1b → GPIO6, with R2 (and C1, D2–D6) from GPIO6 to GND. Battery−, charger,
 sense circuit and Heltec share one GND. Select `#define TRACKER_BATTERY_TYPE "lead_acid_12v"` or
 `"agm_gel_12v"` in `config/tracker_local.h`; the profile supplies GPIO6 / ADC1_CH5, multiplier
-`16.44`, calibrated 2.5 dB ADC, OCV curve, charging 13.2/13.0 V and 25 % low-battery cutoff (with
-30 % recovery). Use `TRACKER_BATTERY_ADC_MULTIPLIER` only if you need to recalibrate the divider.
+`16.44`, calibrated 2.5 dB ADC, OCV curve, charging 13.2/13.0 V and 10 % low-battery cutoff (with
+20 % recovery). Use `TRACKER_BATTERY_ADC_MULTIPLIER` only if you need to recalibrate the divider.
 No TVS or reverse-polarity protection is included — see `docs/hardware/12v-sense.md` before
 installing.
 

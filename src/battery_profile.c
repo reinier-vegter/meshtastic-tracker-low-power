@@ -30,6 +30,7 @@ static void set_common(tracker_battery_profile_t *p)
     p->low_batt_confirm_count = BATTERY_CONFIRM_COUNT;
     p->low_batt_confirm_delay_s = BATTERY_CONFIRM_DELAY_S;
     p->low_batt_recheck_s = BATTERY_RECHECK_S;
+    p->low_batt_recovery_delta_pct = 5;
 }
 
 static void set_liion(tracker_battery_profile_t *p)
@@ -61,7 +62,8 @@ static void set_lead_acid_hw(tracker_battery_profile_t *p, const uint16_t *ocv)
     p->charging_enter_mv = 13200;
     p->charging_exit_mv = 13000;
     p->absent_mv = 6000;
-    p->low_batt_pct = 25;
+    p->low_batt_pct = 10;
+    p->low_batt_recovery_delta_pct = 10;
 }
 
 bool battery_profile_load(const char *type, tracker_battery_profile_t *out)

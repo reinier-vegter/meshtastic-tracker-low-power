@@ -46,7 +46,7 @@
  *   "liion_solar"   Heltec JST 1S Li-ion/LiPo charged from the V4 solar input
  *   "lead_acid_12v" 12 V flooded/wet-cell battery on the external divider (GPIO6/ADC1_CH5)
  *   "agm_gel_12v"   12 V AGM/gel battery on the external divider (GPIO6/ADC1_CH5)
- * Lead-acid/AGM/gel sleep at 25 % SoC by default; Li-ion at 0 %. Confirmed low
+ * Lead-acid/AGM/gel sleep at 10 % SoC by default; Li-ion at 0 %. Confirmed low
  * enters deep sleep and wakes hourly to check recovery (no GNSS/TX/BLE while low).
  * Solar charging is board hardware; "liion_solar" only adjusts recovery policy.
  * On a board with battery sensing, the board descriptor supplies the wiring/ADC
@@ -56,7 +56,7 @@
 #define TRACKER_BATTERY_TYPE "liion_usb"
 
 /* Optional simple overrides (uncomment to change the flavour default): */
-/* #define TRACKER_BATTERY_LOW_BATT_PCT 25 */
+/* #define TRACKER_BATTERY_LOW_BATT_PCT 10 */
 /* #define TRACKER_BATTERY_HARD_OFF 1 */ /* 1 = permanent deep sleep until reset, not hourly recheck */
 
 /* Advanced overrides for custom hardware/chemistry (normally left unset; see

@@ -111,9 +111,10 @@ After a normal cycle, the next deep-sleep interval is:
 
 ### FR-7 — Low-battery protection (recoverable sleep by default)
 - Low-battery cutoff is profile-driven by `TRACKER_BATTERY_LOW_BATT_PCT` (0–95 %): default 0 %
-  for Li-ion (3100 mV) and 25 % for flooded lead-acid (12060 mV) and AGM/gel (12010 mV), derived
+  for Li-ion (3100 mV) and 10 % for flooded lead-acid (11960 mV) and AGM/gel (11880 mV), derived
   from the active OCV table (including custom tables) with a recovery threshold 5 percentage
-  points higher (Li-ion 3200 mV, flooded 12100 mV, AGM/gel 12060 mV). Configuration rejects
+  points higher for Li-ion (3200 mV) and 10 points higher for 12 V profiles (flooded 12020 mV,
+  AGM/gel 11960 mV). Configuration rejects
   out-of-range percentages, zero recheck interval and recovery at or above charging exit when
   charging detection is enabled.
 - Debounce against transient sags (e.g. engine cranking): at the first low reading skip GNSS and
@@ -240,7 +241,7 @@ The OLED is not used in normal operation. The RF FEM power and mode pins must be
 | Battery sensing | Li-ion: GPIO1 / ADC1_CH0, ADC_CTRL GPIO37 active high, 2.5 dB atten, multiplier 5.1205, 11-point Li-ion OCV 4190..3100 mV. 12 V: GPIO6 / ADC1_CH5, 2.5 dB atten, multiplier 16.44, flooded 12650..11890 mV or AGM/gel 12850..11800 mV |
 | Battery none | `"none"`: no measurement, telemetry, charging latch or low-battery protection; normal timer deep sleep |
 | Charging enter / exit | 12 V flooded/AGM/gel profiles > 13.2 V / < 13.0 V; 1S Li-ion profiles disabled (0/0) |
-| Low-battery cutoff | Li-ion 0 % = 3100 mV (recovery 3200 mV); flooded 25 % = 12060 mV (recovery 12100 mV); AGM/gel 25 % = 12010 mV (recovery 12060 mV); overridable via `TRACKER_BATTERY_LOW_BATT_PCT` 0–95 |
+| Low-battery cutoff | Li-ion 0 % = 3100 mV (recovery 3200 mV); flooded 10 % = 11960 mV (recovery 12020 mV); AGM/gel 10 % = 11880 mV (recovery 11960 mV); overridable via `TRACKER_BATTERY_LOW_BATT_PCT` 0–95 |
 | Low-battery confirmation | `confirm_count` 3, `confirm_delay_s` 60; any sample >= cutoff cancels |
 | Low-battery result | Recoverable deep sleep with hourly battery recheck (`TRACKER_BATTERY_RECHECK_S` 3600), resume at recovery threshold; `TRACKER_BATTERY_HARD_OFF 1` selects permanent no-wakeup sleep until reset/power cycle |
 | BLE OTA window | 300 s, cold boot only (`ESP_RST_POWERON` / `ESP_RST_EXT`) |
@@ -274,7 +275,7 @@ Broadcast packet on the private channel, all multi-byte fields little-endian:
 
 - Bench: deep-sleep and average current measurement over ≥ 24 h; GNSS hot/cold fix timing and both power strategies; charging latch checked with a bench supply (13.2 V / 13.0 V thresholds); GPIO hold keeps the L76K in the chosen state across deep sleep.
 - Reset matrix: power-on and reset-pin boot advertise BLE for 300 s; timer wake, `esp_restart()`, task watchdog and brownout do not enable BLE; a pending OTA image confirms after the first successful normal cycle or rolls back.
-- Battery profiles: each flavour selects the documented pins/ADC/OCV/policy; custom override order (profile → overrides → OCV validation → threshold derivation) covered by host tests; AGM/gel curve points and derived 25 %/30 % thresholds tested; Li-ion 0 %/5 % thresholds tested.
+- Battery profiles: each flavour selects the documented pins/ADC/OCV/policy; custom override order (profile → overrides → OCV validation → threshold derivation) covered by host tests; AGM/gel curve points and derived 10 %/20 % thresholds tested; Li-ion 0 %/5 % thresholds tested.
 - Low-battery: below cutoff the initial sample plus three 60 s re-checks skip GNSS/TX; transient recovery cancels confirmation; persistent low enters hibernating deep sleep (GNSS/FEM/radio/BLE off, no TX) with hourly voltage-only rechecks; recovery at/above the +5 % threshold resumes a normal cycle using the cold GNSS timeout; failed measurement during confirm/hibernate never resumes TX; `HARD_OFF=1` has no timer wake; absent battery and PC USB host override paths behave as specified; hardware reset with voltage restored resumes operation.
 - Absent/USB: a Heltec V4 with no JST battery on 5 V USB reads ~2200 mV and is treated as absent (Li-ion USB floor 2600 mV): no telemetry/protection, normal timer cycles; 12 V divider with no battery reads 0 V and is absent below 6000 mV; PC USB host debug holds the console awake and ignores low-battery protection; a dumb 5 V supply/power bank does not trigger debug hold.
 - On air: a Meshtastic 2.7.26 receiver gets position and telemetry from the tracker on the private channel; Home Assistant device tracker and battery sensors update; captured frame compared with the 2.7.26 spec including `relay_node = node & 0xFF`, and packet IDs differ across reset cycles.

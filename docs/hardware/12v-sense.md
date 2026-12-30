@@ -46,8 +46,8 @@ divider select one flavour in `config/tracker_local.h`:
 
 The profile supplies GPIO6 / ADC1_CH5, no control pin, 2.5 dB attenuation, multiplier 16.44, the
 OCV table, charging thresholds (> 13.2 V enter / < 13.0 V exit), absent floor 6000 mV, and
-low-battery protection at 25 % SoC (cutoff 12.06 V flooded / 12.01 V AGM-gel; recovery 30 % =
-12.10 V / 12.06 V) with hourly recovery checks. The AGM/gel curve (12.85 V at 100 % down to
+low-battery protection at 10 % SoC (cutoff 11.96 V flooded / 11.88 V AGM-gel; recovery 20 % =
+12.02 V / 11.96 V) with hourly recovery checks. The AGM/gel curve (12.85 V at 100 % down to
 11.80 V at 0 %) is a generic marine approximation; if the battery maker publishes a curve, override
 the table or use `TRACKER_BATTERY_LOW_BATT_PCT`. `"none"` disables battery sensing for a 5 V
 supply with no battery.
@@ -69,7 +69,8 @@ resistors or calibration, recalculate `(R1a + R1b + R2) / R2` and set the advanc
   Do not connect a 12 V panel; it cannot charge a 12 V AGM/lead-acid battery (use a separate 12 V
   solar controller and the `"lead_acid_12v"`/`"agm_gel_12v"` profile).
 - Low-battery sleep default: after 4 low samples (~3 min) the tracker sleeps with GNSS/FEM/radio
-  and BLE off, rechecking the battery hourly and resuming at the +5 % recovery threshold. Set
+  and BLE off, rechecking the battery hourly and resuming at the recovery threshold (+10 % for
+  12 V profiles, +5 % for Li-ion). Set
   `#define TRACKER_BATTERY_HARD_OFF 1` for permanent deep sleep until reset/power cycle instead.
   Note this is deep sleep, not disconnection of the 5 V rail.
 

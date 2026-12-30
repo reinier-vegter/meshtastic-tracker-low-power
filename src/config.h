@@ -65,8 +65,9 @@ typedef struct {
 
     uint16_t battery_absent_mv; /* below this = no battery detected, 0 = disabled */
     uint8_t battery_low_batt_pct; /* configured cutoff percentage (0-95) */
+    uint8_t low_batt_recovery_delta_pct; /* recovery percentage points above cutoff */
     uint16_t low_batt_mv;         /* derived cutoff voltage */
-    uint16_t low_batt_recovery_mv; /* derived recovery voltage (cutoff + 5 %) */
+    uint16_t low_batt_recovery_mv; /* derived recovery voltage (cutoff + delta %) */
     bool low_batt_hard_off;       /* 1 = permanent deep sleep instead of rechecks */
     uint32_t low_batt_recheck_s;  /* low-battery recheck interval (seconds) */
     uint8_t low_batt_confirm_count;

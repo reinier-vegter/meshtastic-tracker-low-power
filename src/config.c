@@ -39,8 +39,9 @@ static bool battery_derive_thresholds(tracker_config_t *cfg)
     uint16_t recovery = 0;
     if (!battery_ocv_mv_for_pct(cfg->battery_low_batt_pct, cfg->ocv_mv, cfg->ocv_points,
                                 &cutoff) ||
-        !battery_ocv_mv_for_pct((uint8_t)(cfg->battery_low_batt_pct + 5), cfg->ocv_mv,
-                                cfg->ocv_points, &recovery)) {
+        !battery_ocv_mv_for_pct(
+            (uint8_t)(cfg->battery_low_batt_pct + cfg->low_batt_recovery_delta_pct), cfg->ocv_mv,
+            cfg->ocv_points, &recovery)) {
         ESP_LOGE(TAG, "cannot derive battery thresholds from OCV table");
         return false;
     }
@@ -171,6 +172,7 @@ esp_err_t config_load(tracker_config_t *cfg)
             cfg->charging_enter_mv = battery_profile.charging_enter_mv;
             cfg->charging_exit_mv = battery_profile.charging_exit_mv;
             cfg->battery_low_batt_pct = battery_profile.low_batt_pct;
+            cfg->low_batt_recovery_delta_pct = battery_profile.low_batt_recovery_delta_pct;
             cfg->low_batt_hard_off = battery_profile.low_batt_hard_off;
             cfg->low_batt_recheck_s = battery_profile.low_batt_recheck_s;
             cfg->low_batt_confirm_count = battery_profile.low_batt_confirm_count;

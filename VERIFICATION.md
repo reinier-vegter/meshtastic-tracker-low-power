@@ -25,11 +25,11 @@ Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app tr
 - `test_battery.c`: exact 11 OCV points for Li-ion (4190→100 … 3100→0), flooded lead-acid
   (12650→100 … 11890→0) and AGM/gel (12850→100 … 11800→0), clamping, Meshtastic 2.7.26 full
   interpolation then truncate (e.g. 12240→50, 12145→36, 12169→39, 12239→49, 11959→9), invalid
-  table arguments, `battery_ocv_mv_for_pct` endpoints/interior/25 %/30 %/5 %/two-point table/invalid
+  table arguments, `battery_ocv_mv_for_pct` endpoints/interior/10 %/20 %/5 %/two-point table/invalid
   inputs, charging latch hysteresis and strict threshold edges.
 - `test_battery_profile.c`: all five flavours load, unknown/NULL rejected, hardware/OCV/charging/
   absent/pct/policy defaults, strictly descending tables, Li-ion derived 3100/3200 mV, flooded
-  12060/12100 mV, AGM/gel 12010/12060 mV.
+  11960/12020 mV, AGM/gel 11880/11960 mV.
 - `test_fem_power.c`: Meshtastic 2.7.26 Heltec V4 gain tables: 20 dBm → 9 dBm GC1109 / 7 dBm
   KCT8103L, 27 dBm → 18/16 dBm, table edges (22 dBm → 11/9, 14 → 3/1, 10 → −1, 8 → −5), −9 dBm
   clamp, unknown FEM passthrough.
@@ -78,7 +78,7 @@ Not run: `pio run -t upload`, `pio device monitor`, on-device checks, OTA app tr
 | FR-4 Telemetry/NodeInfo | `src/mesh_payload.c` DeviceMetrics + NodeInfo hw_model 110; `main.c` per-wake telemetry, cold-boot + configurable heartbeat (`nodeinfo_heartbeat_s`, default 86400 s) via RTC uptime | Host decode/golden + config tests PASS; build PASS | HA battery entities + node identity continuity |
 | FR-5 battery/charging latch | `src/battery_profile.c` flavours (`none`, `liion_usb`, `liion_solar`, `lead_acid_12v`, `agm_gel_12v`) with bundled pins/ADC/OCV/charging/absent/policy; `config.c` profile → overrides → validate → derive thresholds; Li-ion charging detect disabled (0/0), 12 V 13.2/13.0 V; `battery_math.c` OCV percent + `battery_ocv_mv_for_pct`; 15-sample avg curve-fit calibration; `TRACKER_BATTERY_LOW_BATT_PCT`, `TRACKER_BATTERY_HARD_OFF` toggles | Host battery/profile/config/override tests PASS | Real ADC readings on Li-ion and 12 V divider, divider calibration, charging latch thresholds, solar/USB/power-bank behavior |
 | FR-6 wake interval/movement | `src/schedule.c` + `main.c`; 300 s charging/moved, else 900 s; reference updated only after Position TX success | Host tests PASS; build PASS | Cadence with real GNSS and charging |
-| FR-7 low-battery protection | `src/schedule.c` + `main.c`; profile cutoff (Li-ion 0 % = 3100, flooded 25 % = 12060, AGM/gel 25 % = 12010 mV), recovery +5 % (3200/12100/12060 mV), 4 low samples (initial + 3×60 s), confirmation cancel; default recoverable hibernate with marker `UINT8_MAX`, hourly battery-only recheck, no GNSS/TX/BLE, recovery normal cycle with cold GNSS timeout; failed measurement keeps state; absent/PC-debug override; `TRACKER_BATTERY_HARD_OFF` permanent no-wakeup sleep; OTA window blocked on low paths; `ota_shutdown_bounded()` before permanent | Host state-machine + config tests PASS; build PASS | Bench voltage sweep, confirmation/hibernate timing and current, no TX on failed measurement, `HARD_OFF` no-timer wake, absent/USB-debug overrides, recovery cold timeout |
+| FR-7 low-battery protection | `src/schedule.c` + `main.c`; profile cutoff (Li-ion 0 % = 3100, flooded 10 % = 11960, AGM/gel 10 % = 11880 mV), recovery +5 % Li-ion / +10 % 12 V (3200/12020/11960 mV), 4 low samples (initial + 3×60 s), confirmation cancel; default recoverable hibernate with marker `UINT8_MAX`, hourly battery-only recheck, no GNSS/TX/BLE, recovery normal cycle with cold GNSS timeout; failed measurement keeps state; absent/PC-debug override; `TRACKER_BATTERY_HARD_OFF` permanent no-wakeup sleep; OTA window blocked on low paths; `ota_shutdown_bounded()` before permanent | Host state-machine + config tests PASS; build PASS | Bench voltage sweep, confirmation/hibernate timing and current, no TX on failed measurement, `HARD_OFF` no-timer wake, absent/USB-debug overrides, recovery cold timeout |
 | FR-8 cold-boot BLE OTA window | `src/ota.c/.h` + `main.c`; gate only `ESP_RST_POWERON`/`ESP_RST_EXT`; 300 s window concurrent with normal cold-boot cycle (started only on `normal_cycle`); OTA passkey checked before BLE init; `esp_ble_ota_set_passkey()` before host init; vendored ble_ota requires authenticated pairing (`_AUTHEN`, static passkey, no bond); 60 s progress abort; writer exit bound 5 s; NimBLE stop/deinit in helper task bound 10 s; failure → bounded reset; TWDT 120 s panic feeds loops | Host passkey boundary tests PASS; build PASS (`STATIC_PASSKEY=y`) | Reset matrix on hardware, official ESP BLE OTA app PIN flow/upload, unauthenticated rejection, wrong/cancel PIN, reconnect prompts, interrupted transfer/stall/blocked-write, timer wake BLE off |
 | FR-9 OTA safety | Two OTA partitions + rollback in `sdkconfig.defaults`; `ota_confirm_if_pending()` after cycle; new image carries compiled config; no NVS erase in code | Build PASS; code inspection | Actual rollback/unconfirmed image, NVS untouched across OTA |
 | FR-10 config files | `config/tracker_local.h` (gitignored, compiled in; template `config/tracker_local.example.h`) holds all settings including PSK and `TRACKER_OTA_PASSKEY`; `src/config.c` loads/validates at boot, separate OTA passkey validator, no NVS tracker config; PSK/PIN never logged/committed; `lora_region` label and `nodeinfo_heartbeat_s` present | Host config tests PASS; build PASS | Rebuild/reflash/OTA reconfigure on target, real PSK/PIN load, invalid-PIN no-BLE path, valid-PIN invalid-config recovery path |
@@ -157,7 +157,7 @@ Plan assessment B1/B2 integrated before implementation:
    after one successful normal cycle or rolls back; induced main-loop/writer hangs reset within the
    watchdog/teardown bounds.
 3. **Low-battery / GNSS recovery / profiles**: bench sweep for Li-ion (3100/3200 mV), flooded
-   (12060/12100 mV) and AGM/gel (12010/12060 mV): first sample plus three 60 s re-checks skip
+   (11960/12020 mV) and AGM/gel (11880/11960 mV): first sample plus three 60 s re-checks skip
    GNSS/TX; transient recovery cancels confirmation; persistent low enters hibernation (no
    GNSS/TX/BLE) with hourly battery-only rechecks; readings between cutoff and recovery stay
    asleep; at/above recovery a normal cycle resumes with the 90 s cold timeout; failed measurement
@@ -198,26 +198,26 @@ Plan assessment B1/B2 integrated before implementation:
 
 User request: cover battery/power options properly (0 % sleep, absent 6 V hack, Li-ion on USB,
 solar charging on Heltec, AGM/gel) with Meshtastic-like selectable flavours, default deep sleep at
-~25 % for chemistries sensitive to deep discharge, and an emphasis on ease of use (flavours/toggles
+10 % for chemistries sensitive to deep discharge, and an emphasis on ease of use (flavours/toggles
 in config, optional overrides instead of many raw values).
 
 - Files changed: `src/battery_profile.c/.h` (new), `src/battery_math.c/.h`,
   `src/config.c/.h`, `src/schedule.c/.h`, `src/state.c`, `src/main.c`, `src/CMakeLists.txt`,
   `config/tracker_local.example.h`, local `config/tracker_local.h` (migrated to
-  `TRACKER_BATTERY_TYPE "lead_acid_12v"` with intentional 25 %/30 % recoverable policy change),
+  `TRACKER_BATTERY_TYPE "lead_acid_12v"` with intentional 10 %/20 % recoverable policy change),
   `test/host/test.sh`, `test_battery.c`, `test_schedule.c`, `test_config.c`,
   `test_battery_profile.c` + two fixtures, `test_config_override.c`, `REQUIREMENTS.md`,
   `DESIGN.md`, `README.md`, `docs/hardware/12v-sense.md`, `AGENTS.md`.
 - Plan assessment findings B1–B3 integrated before implementation: explicit persistent
   hibernation state machine (marker `UINT8_MAX`, failed-measurement rule, absent/PC-debug override,
-  cold recovery timeout), concrete AGM/gel curve with exact 25 %/30 % thresholds, validation order
+  cold recovery timeout), concrete AGM/gel curve with exact 10 %/20 % thresholds, validation order
   (profile → overrides → validate OCV/percent → derive cutoff/recovery → validate relations) and
   `0/0` charging-disable contract.
 - Checks run (2026-12-29): `bash test/host/test.sh` PASS (11 suites); firmware build
   `$HOME/.venvs/pioarduino/bin/pio run -e heltec_v4` PASS. No hardware tests run here.
 - Behavior changes recorded: `"none"` replaces `TRACKER_BATTERY_ENABLE`; profile strings replace
   raw battery blocks; Li-ion charging detection off by default; absent battery no longer holds the
-  device awake forever; 12 V/AGM-gel low-battery default is 25 % cutoff / 30 % recovery with
+  device awake forever; 12 V/AGM-gel low-battery default is 10 % cutoff / 20 % recovery with
   hourly rechecks; `HARD_OFF=1` retains permanent deep sleep; `TRACKER_BATTERY_LOW_BATT_MV`
   removed (use percent/profile); stale charging latch is cleared on non-deep-sleep resets.
 - Unverified hardware items added to the bench matrix above: no-battery ~2.2 V reading and absent
