@@ -257,7 +257,8 @@ esp_err_t config_load(tracker_config_t *cfg)
 
     cfg->gnss_timeout_s = (uint16_t)(TRACKER_GNSS_TIMEOUT_S);
     cfg->gnss_cold_timeout_s = (uint16_t)(TRACKER_GNSS_COLD_TIMEOUT_S);
-    cfg->gnss_strategy = map_gnss_strategy(TRACKER_GNSS_STRATEGY);
+    cfg->gnss_strategy_fast = map_gnss_strategy(TRACKER_GNSS_STRATEGY_FAST);
+    cfg->gnss_strategy_slow = map_gnss_strategy(TRACKER_GNSS_STRATEGY_SLOW);
     cfg->fem = map_fem(TRACKER_FEM);
 
     if (psk_err != ESP_OK) {
@@ -399,8 +400,10 @@ bool config_is_valid(const tracker_config_t *cfg)
     if (cfg->gnss_timeout_s == 0 || cfg->gnss_cold_timeout_s == 0) {
         return false;
     }
-    if (cfg->gnss_strategy != TRACKER_GNSS_STANDBY &&
-        cfg->gnss_strategy != TRACKER_GNSS_POWER_DOWN) {
+    if ((cfg->gnss_strategy_fast != TRACKER_GNSS_STANDBY &&
+         cfg->gnss_strategy_fast != TRACKER_GNSS_POWER_DOWN) ||
+        (cfg->gnss_strategy_slow != TRACKER_GNSS_STANDBY &&
+         cfg->gnss_strategy_slow != TRACKER_GNSS_POWER_DOWN)) {
         return false;
     }
     if (cfg->fem != TRACKER_FEM_AUTO && cfg->fem != TRACKER_FEM_GC1109 &&

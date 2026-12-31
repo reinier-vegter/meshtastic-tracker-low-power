@@ -79,7 +79,8 @@ typedef struct {
 
     uint16_t gnss_timeout_s;
     uint16_t gnss_cold_timeout_s;
-    tracker_gnss_strategy_t gnss_strategy;
+    tracker_gnss_strategy_t gnss_strategy_fast; /* after fast (charging/moved/hold) cycle */
+    tracker_gnss_strategy_t gnss_strategy_slow; /* after slow cycle */
     tracker_fem_t fem;
 } tracker_config_t;
 

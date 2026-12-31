@@ -44,6 +44,10 @@ int main(void)
     CHECK(cfg.low_batt_confirm_count == 2);
     CHECK(cfg.low_batt_confirm_delay_s == 30);
 
+    /* Both GNSS strategies are parsed independently. */
+    CHECK(cfg.gnss_strategy_fast == TRACKER_GNSS_POWER_DOWN);
+    CHECK(cfg.gnss_strategy_slow == TRACKER_GNSS_STANDBY);
+
     printf("config_override: all checks passed\n");
     return 0;
 }

@@ -66,14 +66,6 @@ static uint64_t pin_mask(int8_t a, int8_t b, int8_t c)
 
 static bool s_initialized;
 
-static tracker_gnss_strategy_t strategy_from_cfg(const tracker_config_t *cfg)
-{
-    if (cfg && cfg->gnss_strategy == TRACKER_GNSS_POWER_DOWN) {
-        return TRACKER_GNSS_POWER_DOWN;
-    }
-    return TRACKER_GNSS_STANDBY;
-}
-
 static void log_err(const char *what, esp_err_t err)
 {
     if (err != ESP_OK) {
@@ -89,14 +81,13 @@ static void hold_pin(gpio_num_t pin)
     }
 }
 
-void gnss_init(const tracker_config_t *cfg)
+void gnss_init(bool power_cycled)
 {
     if (s_initialized) {
         ESP_LOGI(TAG, "GNSS already initialised");
         return;
     }
 
-    const tracker_gnss_strategy_t strategy = strategy_from_cfg(cfg);
     const tracker_gnss_desc_t *g = desc();
     const int8_t pins[5] = {g->enable_pin, g->standby_pin, g->reset_pin, g->tx, g->rx};
 
@@ -149,7 +140,7 @@ void gnss_init(const tracker_config_t *cfg)
         log_err("uart_set_pin", err);
     }
 
-    if (strategy == TRACKER_GNSS_POWER_DOWN) {
+    if (power_cycled) {
         /* Full power cycle: let the module settle, then pulse reset if wired. */
         vTaskDelay(pdMS_TO_TICKS(GNSS_POWER_SETTLE_MS));
         if (g->reset_pin >= 0) {
@@ -158,12 +149,12 @@ void gnss_init(const tracker_config_t *cfg)
             gpio_set_level((gpio_num_t)g->reset_pin, reset_deassert_level(g));
             vTaskDelay(pdMS_TO_TICKS(GNSS_BOOT_DELAY_MS));
         }
-        ESP_LOGI(TAG, "GNSS init: board=%s strategy=power-down en=%d standby=%d reset=%d pulsed %d ms, UART1 %lu TX=%d RX=%d",
+        ESP_LOGI(TAG, "GNSS init: board=%s power-cycled en=%d standby=%d reset=%d pulsed %d ms, UART1 %lu TX=%d RX=%d",
                  board_current()->id, (int)g->enable_pin, (int)g->standby_pin, (int)g->reset_pin,
                  GNSS_RESET_PULSE_MS, (unsigned long)g->baud, (int)g->tx, (int)g->rx);
     } else {
         /* Hot start: keep backup domain powered and do not reset the module. */
-        ESP_LOGI(TAG, "GNSS init: board=%s strategy=standby en=%d standby=%d reset=%d (no pulse), UART1 %lu TX=%d RX=%d",
+        ESP_LOGI(TAG, "GNSS init: board=%s hot-start en=%d standby=%d reset=%d (no pulse), UART1 %lu TX=%d RX=%d",
                  board_current()->id, (int)g->enable_pin, (int)g->standby_pin, (int)g->reset_pin,
                  (unsigned long)g->baud, (int)g->tx, (int)g->rx);
     }
@@ -256,9 +247,8 @@ bool gnss_acquire_fix(tracker_fix_t *fix, uint32_t timeout_ms)
     return false;
 }
 
-void gnss_sleep(const tracker_config_t *cfg)
+void gnss_sleep(tracker_gnss_strategy_t strategy)
 {
-    const tracker_gnss_strategy_t strategy = strategy_from_cfg(cfg);
     const tracker_gnss_desc_t *g = desc();
 
     if (g->standby_pin >= 0) {

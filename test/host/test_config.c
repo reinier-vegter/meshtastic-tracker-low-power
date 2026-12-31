@@ -62,7 +62,8 @@ static void make_valid(tracker_config_t *cfg)
     cfg->ota_progress_timeout_s = 60;
     cfg->gnss_timeout_s = 60;
     cfg->gnss_cold_timeout_s = 90;
-    cfg->gnss_strategy = TRACKER_GNSS_STANDBY;
+    cfg->gnss_strategy_fast = TRACKER_GNSS_STANDBY;
+    cfg->gnss_strategy_slow = TRACKER_GNSS_STANDBY;
     cfg->fem = TRACKER_FEM_AUTO;
 }
 
@@ -149,7 +150,8 @@ static int test_invalid_config(void)
     EXPECT_INVALID(bad.ota_progress_timeout_s = 0);
     EXPECT_INVALID(bad.gnss_timeout_s = 0);
     EXPECT_INVALID(bad.gnss_cold_timeout_s = 0);
-    EXPECT_INVALID(bad.gnss_strategy = (tracker_gnss_strategy_t)2);
+    EXPECT_INVALID(bad.gnss_strategy_fast = (tracker_gnss_strategy_t)2);
+    EXPECT_INVALID(bad.gnss_strategy_slow = (tracker_gnss_strategy_t)2);
     EXPECT_INVALID(bad.fem = (tracker_fem_t)3);
 
     /* Battery disabled: battery fields are not validated. */
@@ -192,6 +194,8 @@ static int test_load_defaults(void)
     CHECK(cfg.low_batt_recheck_s == 3600);
     CHECK(cfg.low_batt_confirm_count == 3);
     CHECK(cfg.low_batt_confirm_delay_s == 60);
+    CHECK(cfg.gnss_strategy_fast == TRACKER_GNSS_STANDBY);
+    CHECK(cfg.gnss_strategy_slow == TRACKER_GNSS_STANDBY);
     return 0;
 }
 

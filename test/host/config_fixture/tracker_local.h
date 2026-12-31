@@ -30,5 +30,6 @@
 
 #define TRACKER_GNSS_TIMEOUT_S 60
 #define TRACKER_GNSS_COLD_TIMEOUT_S 90
-#define TRACKER_GNSS_STRATEGY "standby"
+#define TRACKER_GNSS_STRATEGY_FAST "standby"
+#define TRACKER_GNSS_STRATEGY_SLOW "standby"
 #define TRACKER_FEM "auto"

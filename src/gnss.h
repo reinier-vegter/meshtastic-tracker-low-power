@@ -17,14 +17,14 @@ typedef struct {
 } tracker_fix_t;
 
 /* Configures the selected board's GNSS control pins and UART1, releases deep-sleep holds
- * and prepares the module according to cfg->gnss_strategy. */
-void gnss_init(const tracker_config_t *cfg);
+ * and prepares the module. power_cycled=true does a full reset pulse; false is a hot start. */
+void gnss_init(bool power_cycled);
 
 /* Waits up to timeout_ms for a valid GGA/RMC fix; fills *fix and returns true on success. */
 bool gnss_acquire_fix(tracker_fix_t *fix, uint32_t timeout_ms);
 
 /* Places the module in standby (strategy standby) or powers it down, and holds pins for deep sleep. */
-void gnss_sleep(const tracker_config_t *cfg);
+void gnss_sleep(tracker_gnss_strategy_t strategy);
 
 /* Forces GNSS off and holds safe levels (used for permanent low-battery sleep, even before gnss_init). */
 void gnss_power_off(void);

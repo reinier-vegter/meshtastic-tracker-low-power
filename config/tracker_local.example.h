@@ -79,10 +79,12 @@
  * only BLE OTA (USB recovery), not normal tracking. Never logged. */
 #define TRACKER_OTA_PASSKEY 123456
 
-/* GNSS timeouts (hot / cold) and strategy: "standby" or "power_down". */
+/* GNSS timeouts (hot / cold) and sleep strategies for the fast cycle (charging,
+ * moved, or fast hold active) and the slow cycle: "standby" or "power_down". */
 #define TRACKER_GNSS_TIMEOUT_S 60
 #define TRACKER_GNSS_COLD_TIMEOUT_S 90
-#define TRACKER_GNSS_STRATEGY "standby"
+#define TRACKER_GNSS_STRATEGY_FAST "standby"
+#define TRACKER_GNSS_STRATEGY_SLOW "standby"
 
 /* RF front-end: "auto" (detect GPIO2), "gc1109" or "kct8103l". */
 #define TRACKER_FEM "auto"

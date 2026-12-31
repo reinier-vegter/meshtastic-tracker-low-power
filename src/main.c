@@ -230,22 +230,31 @@ void app_main(void)
         radio_sleep();
         interval_s = schedule_interval_s(900, 300, g_rtc_state.charging_latched, false);
     } else {
-        gnss_init(&cfg);
-        const bool cold_start = cold_boot ||
-                                cfg.gnss_strategy == TRACKER_GNSS_POWER_DOWN ||
-                                g_rtc_state.gnss_powered_off;
+        const bool cold_start = cold_boot || g_rtc_state.gnss_powered_off;
+        gnss_init(cold_start);
         g_rtc_state.gnss_powered_off = false;
         const uint32_t timeout_ms =
             (uint32_t)(cold_start ? cfg.gnss_cold_timeout_s : cfg.gnss_timeout_s) * 1000u;
         esp_task_wdt_reset();
         have_fix = gnss_acquire_fix(&fix, timeout_ms);
-        gnss_sleep(&cfg);
         esp_task_wdt_reset();
 
         if (have_fix && g_rtc_state.last_pos_valid) {
             moved = schedule_moved(g_rtc_state.last_lat_e7, g_rtc_state.last_lon_e7,
                                    fix.lat_e7, fix.lon_e7, cfg.move_threshold_m);
         }
+
+        const bool fast_hold = schedule_fast_hold_update(
+            g_rtc_state.charging_latched, moved, g_rtc_state.uptime_s,
+            &g_rtc_state.fast_hold_until_s);
+        const bool fast_cycle = g_rtc_state.charging_latched || moved || fast_hold;
+        interval_s = schedule_interval_s(cfg.interval_default_s, cfg.interval_fast_s,
+                                         g_rtc_state.charging_latched, moved || fast_hold);
+        const tracker_gnss_strategy_t sleep_strategy =
+            fast_cycle ? cfg.gnss_strategy_fast : cfg.gnss_strategy_slow;
+        gnss_sleep(sleep_strategy);
+        g_rtc_state.gnss_powered_off = (sleep_strategy == TRACKER_GNSS_POWER_DOWN);
+        esp_task_wdt_reset();
 
         const bool nodeinfo_due =
             cold_boot || !g_rtc_state.nodeinfo_sent ||
@@ -290,12 +299,6 @@ void app_main(void)
         }
 
         ota_confirm_if_pending();
-
-        const bool fast_hold = schedule_fast_hold_update(
-            g_rtc_state.charging_latched, moved, g_rtc_state.uptime_s,
-            &g_rtc_state.fast_hold_until_s);
-        interval_s = schedule_interval_s(cfg.interval_default_s, cfg.interval_fast_s,
-                                         g_rtc_state.charging_latched, moved || fast_hold);
 
         ESP_LOGI(TAG, "cycle: batt=%s fix=%s moved=%s charging=%s hold=%s interval=%" PRIu32 " s",
                  battery_absent ? "none" : (batt.valid ? "ok" : (battery_enabled ? "fail" : "off")),
